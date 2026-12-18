@@ -27,3 +27,10 @@ The starter contract kept all its fields. These were added, and `shared/contract
 - Data quality: separate counts for asking prices and sales, left-out extremes, and what the figures are based on.
 - Answers carry the state of each marketplace and notices for the user.
 - `GET /api/v1/products/{id}/image` returns the scanned photo.
+- `POST /api/v1/identify` takes the field `image` one to three times, for example the whole item and its label.
+  With a `product_id` it adds the photos to that earlier scan, identifies the item again from all of them and drops
+  the old analysis. A fourth photo gives the error code `too_many_photos`.
+- Identification: `evidence` lists what in the photos supports the answer. `photo_count` on a product says how many
+  photos it has.
+- Market analysis: `size` and `condition` (`new` or `used`) say what the prices are limited to. Both are `null` when
+  every item counts. `POST /api/v1/market/analyze` takes the same two fields.

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.models.tables import Product
 from app.schemas.contracts import (
     AnalyzeMarketRequest,
     AnalyzeMarketResponse,
@@ -21,6 +22,8 @@ from modules.recognition.images import PreparedImage, prepare_image
 from modules.recognition.service import RecognitionService
 
 logger = logging.getLogger("tagr")
+
+MAX_PHOTOS = 3
 
 
 class Orchestrator:
@@ -40,27 +43,47 @@ class Orchestrator:
 
     # --- identification -----------------------------------------------------------------------------
 
-    def _identify(self, data: bytes) -> tuple[ProductIdentification, PreparedImage]:
-        image = prepare_image(data, self.settings.max_upload_bytes)
+    def _prepare(self, photos: list[bytes]) -> list[PreparedImage]:
         if self.recognition is None:
             raise AppError(
                 503, "recognition_not_configured", "Image recognition is not set up on this server."
             )
-        return self.recognition.identify(image.jpeg), image
+        return [prepare_image(photo, self.settings.max_upload_bytes) for photo in photos]
 
-    def identify(self, data: bytes) -> ProductIdentification:
-        identification, image = self._identify(data)
-        stem = uuid.uuid4().hex
-        (self.upload_dir / f"{stem}.original.{image.original_extension}").write_bytes(image.original)
-        (self.upload_dir / f"{stem}.jpg").write_bytes(image.jpeg)
-        self.database.add_product(identification, f"{stem}.jpg")
+    def identify(self, photos: list[bytes], product_id: str | None = None) -> ProductIdentification:
+        """Identifies a new product, or an earlier one again with more photos."""
+        earlier = self._photos(self._product(product_id)) if product_id else []
+        if len(earlier) + len(photos) > MAX_PHOTOS:
+            raise AppError(422, "too_many_photos", f"One item can have up to {MAX_PHOTOS} photos.")
+        images = self._prepare(photos)
+        jpegs = [path.read_bytes() for path in earlier] + [image.jpeg for image in images]
+        identification = self.recognition.identify(jpegs, product_id)
+
+        # The first photo is <stem>.jpg, and the ones added to it are <stem>.2.jpg and <stem>.3.jpg.
+        stem = earlier[0].stem if earlier else uuid.uuid4().hex
+        for number, image in enumerate(images, start=len(earlier) + 1):
+            name = stem if number == 1 else f"{stem}.{number}"
+            (self.upload_dir / f"{name}.original.{image.original_extension}").write_bytes(image.original)
+            (self.upload_dir / f"{name}.jpg").write_bytes(image.jpeg)
+        if product_id:
+            self.database.replace_identification(identification, f"{stem}.jpg")
+        else:
+            self.database.add_product(identification, f"{stem}.jpg")
         return identification
+
+    def _photos(self, product: Product) -> list[Path]:
+        if not product.image_name:
+            return []
+        first = self.upload_dir / product.image_name
+        paths = [first, *(first.with_suffix(f".{number}.jpg") for number in range(2, MAX_PHOTOS + 1))]
+        return [path for path in paths if path.is_file()]
 
     def get_product(self, product_id: str) -> ProductResponse:
         product = self._product(product_id)
         return ProductResponse(
             identification=ProductIdentification.model_validate(product.identification),
             image_url=f"/api/v1/products/{product_id}/image" if product.image_name else None,
+            photo_count=len(self._photos(product)),
             created_at=product.created_at.replace(tzinfo=product.created_at.tzinfo or UTC),
         )
 
@@ -71,7 +94,7 @@ class Orchestrator:
             raise AppError(404, "image_not_found", "There is no photo for this product.")
         return path
 
-    def _product(self, product_id: str):
+    def _product(self, product_id: str) -> Product:
         product = self.database.get_product(product_id)
         if product is None:
             raise AppError(404, "product_not_found", "This product does not exist. Scan it again.")
@@ -94,6 +117,7 @@ class Orchestrator:
                     "confidence": None,
                     "identification_candidates": [],
                     "search_terms": terms,
+                    "evidence": [],
                 }
             )
             self.database.update_identification(identification)
@@ -130,9 +154,10 @@ class Orchestrator:
         max_price = max_price if max_price is not None else price_limit
         identification, jpeg, notices = None, None, []
         if image is not None:
-            identification, prepared = self._identify(image)
-            self.database.add_product(identification, None)
+            [prepared] = self._prepare([image])
             jpeg = prepared.jpeg
+            identification = self.recognition.identify([jpeg])
+            self.database.add_product(identification, None)
             if not text and identification.search_terms:
                 text = identification.search_terms[0]
             if not text:

@@ -30,4 +30,6 @@ export interface ProductIdentification {
   attributes: ProductAttributes;
   identification_candidates: IdentificationCandidate[];
   search_terms: string[];
+  /** What is visible in the photos that supports the answer, such as a logo or the text on a label. */
+  evidence: string[];
 }

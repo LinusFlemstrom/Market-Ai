@@ -1,6 +1,6 @@
 {
   "analysis": {
-    "product_id": "a22a6613-1811-40bb-907a-fa9fc36c9682",
+    "product_id": "f6f03d73-7c4b-46b1-a4e7-42dcdae74f15",
     "currency": "SEK",
     "market_summary": {
       "lowest_listing": 890.0,
@@ -29,7 +29,7 @@
         "listing_type": "active",
         "product_match": "exact",
         "url": "https://example.com/listing/0",
-        "observed_at": "2026-12-18T09:23:38.614291Z",
+        "observed_at": "2026-12-18T09:53:06.029942Z",
         "sold_at": null,
         "shipping_cost": null,
         "image_url": null,
@@ -47,7 +47,7 @@
         "listing_type": "active",
         "product_match": "exact",
         "url": "https://example.com/listing/2",
-        "observed_at": "2026-12-18T09:23:38.614291Z",
+        "observed_at": "2026-12-18T09:53:06.029942Z",
         "sold_at": null,
         "shipping_cost": null,
         "image_url": null,
@@ -65,8 +65,8 @@
         "listing_type": "sold",
         "product_match": "exact",
         "url": "https://example.com/sold/15",
-        "observed_at": "2026-12-18T09:23:38.615323Z",
-        "sold_at": "2026-12-11T09:23:38.615323Z",
+        "observed_at": "2026-12-18T09:53:06.031449Z",
+        "sold_at": "2026-12-11T09:53:06.031449Z",
         "shipping_cost": null,
         "image_url": null,
         "original_price": 1310.0,
@@ -83,8 +83,8 @@
         "listing_type": "sold",
         "product_match": "exact",
         "url": "https://example.com/sold/14",
-        "observed_at": "2026-12-18T09:23:38.615323Z",
-        "sold_at": "2026-12-04T09:23:38.615323Z",
+        "observed_at": "2026-12-18T09:53:06.031449Z",
+        "sold_at": "2026-12-04T09:53:06.031449Z",
         "shipping_cost": null,
         "image_url": null,
         "original_price": 1280.0,
@@ -121,7 +121,9 @@
     "sources": [
       "synthetic"
     ],
-    "analysis_timestamp": "2026-12-18T09:23:38.617077Z",
+    "analysis_timestamp": "2026-12-18T09:53:06.032372Z",
+    "size": null,
+    "condition": null,
     "data_quality": {
       "sample_size": 25,
       "exact_matches": 26,

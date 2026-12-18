@@ -1,3 +1,4 @@
+import base64
 import io
 from types import SimpleNamespace
 
@@ -109,6 +110,11 @@ def test_photo_without_a_fashion_item():
     assert result.product.brand is None
 
 
+def test_evidence_is_only_kept_for_an_answer_it_supports():
+    assert build_identification(vision_result()).evidence == ["The tongue label reads Runner 90"]
+    assert build_identification(vision_result(confidence=0.1)).evidence == []
+
+
 def test_candidates_are_ranked_and_confidence_is_kept_in_range():
     candidates = [VisionCandidate(name="B", brand=None, confidence=0.1)]
     candidates.append(VisionCandidate(name="A", brand=None, confidence=1.7))
@@ -137,9 +143,17 @@ def provider_returning(monkeypatch, outcome):
 def test_claude_request_and_answer(monkeypatch):
     answer = SimpleNamespace(stop_reason="end_turn", parsed_output=vision_result())
     provider, calls = provider_returning(monkeypatch, answer)
-    assert provider.identify(b"jpeg").brand == "Testmarke"
+    assert provider.identify([b"jpeg"]).brand == "Testmarke"
     assert calls[0]["model"] == "claude-opus-5-5"
     assert calls[0]["messages"][0]["content"][0]["source"]["media_type"] == "image/jpeg"
+
+
+def test_all_photos_are_sent_in_order(monkeypatch):
+    answer = SimpleNamespace(stop_reason="end_turn", parsed_output=vision_result())
+    provider, calls = provider_returning(monkeypatch, answer)
+    provider.identify([b"item", b"label"])
+    sent = [part["source"]["data"] for part in calls[0]["messages"][0]["content"] if part["type"] == "image"]
+    assert [base64.b64decode(data) for data in sent] == [b"item", b"label"]
 
 
 @pytest.mark.parametrize(
@@ -155,7 +169,7 @@ def test_claude_errors(monkeypatch, error, code):
     failure = error("failed", response=httpx2.Response(400, request=request), body=None)
     provider, _ = provider_returning(monkeypatch, failure)
     with pytest.raises(AppError) as raised:
-        provider.identify(b"jpeg")
+        provider.identify([b"jpeg"])
     assert raised.value.code == code
 
 
@@ -165,5 +179,5 @@ def test_claude_gives_no_result(monkeypatch, stop_reason):
         monkeypatch, SimpleNamespace(stop_reason=stop_reason, parsed_output=None)
     )
     with pytest.raises(AppError) as raised:
-        provider.identify(b"jpeg")
+        provider.identify([b"jpeg"])
     assert raised.value.code == "recognition_declined"

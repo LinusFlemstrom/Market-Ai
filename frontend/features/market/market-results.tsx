@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import type { AnalyzeMarketResponse, ProviderStatus } from "@contracts/api";
-import type { MarketAnalysis } from "@contracts/market";
 import { Notice } from "@/components/ui/notice";
-import { Calculator } from "@/features/calculator/calculator";
+import { readDeal, type DealText } from "@/lib/deal";
 import { dateTime, money, percent, sourceName } from "@/lib/format";
+import { DealCheck } from "./deal-check";
 import { ListingsTable } from "./listings-table";
 import { PriceHistory } from "./price-history";
 import { PriceRail } from "./price-rail";
@@ -16,6 +18,8 @@ const BASIS = {
   approximate: "Similar items only",
   none: "No listings",
 };
+
+const EMPTY_DEAL: DealText = { price: "", wanted: "", feePercent: "10", shipping: "", other: "" };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -39,31 +43,6 @@ function Figures({ rows }: { rows: [label: string, value: string][] }) {
   );
 }
 
-function Headline({ analysis }: { analysis: MarketAnalysis }) {
-  const { market_summary: summary, currency, data_quality: quality } = analysis;
-  return (
-    <div className="grid gap-8 border-b border-line pb-6 sm:grid-cols-2">
-      <div>
-        <p className="font-semibold">Typically sells for</p>
-        <p className="tabular my-2 text-4xl font-bold tracking-tight text-sold sm:text-5xl">{money(summary.median_sold_price, currency)}</p>
-        <p className="mt-1 text-muted">
-          {quality.sold_sample_size > 0
-            ? `Median of ${quality.sold_sample_size} completed sales in the last 4 months`
-            : "No completed sales were found"}
-        </p>
-      </div>
-      <Figures
-        rows={[
-          ["Lowest asking price", money(summary.lowest_listing, currency)],
-          ["Median asking price", money(summary.median_listing, currency)],
-          ["Average asking price", money(summary.average_listing, currency)],
-          ["Highest asking price", money(summary.highest_listing, currency)],
-        ]}
-      />
-    </div>
-  );
-}
-
 function providerText(provider: ProviderStatus): string {
   if (provider.state === "ok") return "Answered";
   return provider.state === "not_configured" ? "Not connected" : (provider.detail ?? "Unavailable");
@@ -71,14 +50,28 @@ function providerText(provider: ProviderStatus): string {
 
 export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
   const { analysis, providers, notices } = market;
-  const { demand, data_quality: quality, currency } = analysis;
+  const { demand, data_quality: quality, market_summary: summary, currency } = analysis;
+  const [deal, setDeal] = useState<DealText>(EMPTY_DEAL);
 
   if (analysis.comparables.length === 0) {
     const answered = providers.some((provider) => provider.state === "ok");
+    const limited = analysis.size !== null || analysis.condition !== null;
     return (
-      <Notice title={answered ? "No comparable listings were found" : "No marketplace could be asked"}>
+      <Notice
+        title={
+          !answered
+            ? "No marketplace could be asked"
+            : limited
+              ? "Nothing was found in this size or condition"
+              : "No comparable listings were found"
+        }
+      >
         {answered ? (
-          <p>Check the brand and model, or try a less specific model name.</p>
+          <p>
+            {limited
+              ? "Show all sizes and conditions to see the other listings."
+              : "Check the brand and model, or try a less specific model name."}
+          </p>
         ) : (
           <ul>
             {providers.map((provider) => (
@@ -98,19 +91,32 @@ export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
         <Notice key={notice} tone="caution" title={notice} />
       ))}
 
-      <section aria-label="Prices" className="rounded-md bg-surface p-5 sm:p-6">
-        <Headline analysis={analysis} />
-        <div className="pt-6">
-          <PriceRail analysis={analysis} />
+      <DealCheck analysis={analysis} text={deal} onChange={setDeal} />
+
+      <Section title="Every price we found">
+        <PriceRail analysis={analysis} price={readDeal(deal)?.price ?? null} />
+        <div className="mt-6 grid grid-cols-1 gap-x-12 border-t border-line pt-4 sm:grid-cols-2">
+          <Figures
+            rows={[
+              ["Lowest asking price", money(summary.lowest_listing, currency)],
+              ["Highest asking price", money(summary.highest_listing, currency)],
+            ]}
+          />
+          <Figures
+            rows={[
+              ["Median asking price", money(summary.median_listing, currency)],
+              ["Average asking price", money(summary.average_listing, currency)],
+            ]}
+          />
         </div>
-      </section>
+      </Section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title="Demand">
           <Figures
             rows={[
               ["Demand", LEVELS[demand.level]],
-              ["Trend", TRENDS[demand.trend]],
+              ["Number of sales", TRENDS[demand.trend]],
               ["Share of listings that sell", percent(demand.sell_through_rate && demand.sell_through_rate * 100)],
               ["Sales per week", demand.sales_velocity?.toLocaleString("en-GB") ?? "No data"],
             ]}
@@ -129,17 +135,6 @@ export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
       <Section title="The listings behind these numbers">
         <ListingsTable listings={analysis.comparables} />
       </Section>
-
-      <section aria-labelledby="profit">
-        <h2 id="profit" className="mb-4">
-          Would you make a profit?
-        </h2>
-        <Calculator
-          key={`${currency}-${analysis.market_summary.median_sold_price}`}
-          currency={currency}
-          resale={analysis.market_summary.median_sold_price}
-        />
-      </section>
 
       <Section title="About this data">
         <Figures

@@ -4,6 +4,7 @@ Nothing here is market data. The source is named "synthetic", every link goes to
 /health reports synthetic_data=true so the interface shows a warning on every page.
 """
 
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from app.core.errors import AppError
@@ -16,16 +17,17 @@ SAMPLE_TITLE = "Testmarke Sample Runner 90 white"
 
 class FixtureVisionProvider:
     """Chooses the outcome from the photo's shape, so each state of the interface can be reached:
-    wide = identified, tall = uncertain, square = nothing found, very wide = service failure."""
+    wide = identified, tall = uncertain, square = nothing found, very wide = service failure.
+    A second photo settles an uncertain one, as a photo of the label would."""
 
     name = "synthetic"
 
-    def identify(self, jpeg: bytes) -> VisionResult:
+    def identify(self, photos: Sequence[bytes]) -> VisionResult:
         import io
 
         from PIL import Image
 
-        with Image.open(io.BytesIO(jpeg)) as image:
+        with Image.open(io.BytesIO(photos[0])) as image:
             ratio = image.width / image.height
         if ratio > 3:
             raise AppError(502, "recognition_failed", "Image recognition failed. Try again in a moment.")
@@ -33,9 +35,9 @@ class FixtureVisionProvider:
             return VisionResult(
                 contains_fashion_item=False, name=None, brand=None, category=None, model=None, color=None,
                 gender=None, material=None, size=None, condition="unknown", confidence=0, candidates=[],
-                search_terms=[],
+                search_terms=[], evidence=[],
             )  # fmt: skip
-        certain = ratio > 1
+        certain = ratio > 1 or len(photos) > 1
         return VisionResult(
             contains_fashion_item=True,
             name="Testmarke Sample Runner 90",
@@ -55,6 +57,9 @@ class FixtureVisionProvider:
                 VisionCandidate(name="Otherbrand Court", brand="Otherbrand", confidence=0.1),
             ],
             search_terms=["Testmarke Sample Runner 90 white"],
+            evidence=["Synthetic clue: the label reads Sample Runner 90"]
+            if certain
+            else ["Synthetic clue: the sole looks like a Sample Runner"],
         )
 
 

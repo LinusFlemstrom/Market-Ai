@@ -1,5 +1,6 @@
 """The interface a vision provider implements. Nothing outside a provider knows which one is used."""
 
+from collections.abc import Sequence
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
@@ -12,7 +13,7 @@ class VisionCandidate(BaseModel):
 
 
 class VisionResult(BaseModel):
-    """What a vision model reports about one photo, before TAGR's own rules are applied."""
+    """What a vision model reports about the photos of one item, before TAGR's own rules are applied."""
 
     contains_fashion_item: bool
     name: str | None = Field(description="Full product name, or null if the exact product is not known")
@@ -27,9 +28,14 @@ class VisionResult(BaseModel):
     confidence: float = Field(description="0 to 1: how likely brand and model are both correct")
     candidates: list[VisionCandidate] = Field(description="Other plausible products, most likely first")
     search_terms: list[str] = Field(description="Up to 4 marketplace searches, most specific first")
+    evidence: list[str] = Field(
+        description="Up to 4 short observations of what is visible that supports the brand and model"
+    )
 
 
 class VisionProvider(Protocol):
     name: str
 
-    def identify(self, jpeg: bytes) -> VisionResult: ...
+    def identify(self, photos: Sequence[bytes]) -> VisionResult:
+        """`photos` are JPEGs of one item, the whole item first and close-ups after it."""
+        ...

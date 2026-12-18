@@ -10,8 +10,8 @@ No file has two owners, so the parts can be built at the same time.
 
 ## Putting it together
 
-1. Copy the two folders and the two test files into the project. They replace the placeholders.
-2. Make the shared changes asked for in the friend's notes, if we agree with them.
+1. Each part arrives as a pull request into `main`: `feature/discover` and `feature/saved`.
+2. Make the shared changes asked for in the pull request, if we agree with them.
 3. Run the checks in [START-HERE.md](../START-HERE.md), then the full flow: scan, save, compare, discover.
 
 A change to `shared/contracts/` needs both sides to agree first, because the server and website follow it.

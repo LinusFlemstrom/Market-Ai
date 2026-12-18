@@ -14,6 +14,7 @@ Condition = Literal["new", "like_new", "good", "fair", "poor", "unknown"]
 IdentificationStatus = Literal["identified", "ambiguous", "unidentified"]
 ListingType = Literal["active", "sold"]
 MatchQuality = Literal["exact", "approximate", "unknown"]
+ConditionGroup = Literal["new", "used"]
 StatisticsBasis = Literal["exact", "exact_and_approximate", "approximate", "none"]
 ProviderState = Literal["ok", "not_configured", "unavailable"]
 
@@ -47,6 +48,7 @@ class ProductIdentification(Contract):
     attributes: ProductAttributes
     identification_candidates: list[IdentificationCandidate]
     search_terms: list[str]
+    evidence: list[str] = []
 
 
 class ComparableListing(Contract):
@@ -110,6 +112,8 @@ class MarketAnalysis(Contract):
     price_history: list[PricePoint]
     sources: list[str]
     analysis_timestamp: datetime
+    size: str | None = None
+    condition: ConditionGroup | None = None
     data_quality: DataQuality
 
 
@@ -128,7 +132,7 @@ class AnalyzeMarketRequest(Contract):
     product: ProductDetails
     currency: str = Field(default="SEK", pattern=r"^[A-Z]{3}$")
     size: str | None = Field(default=None, max_length=20)
-    condition: str | None = Field(default=None, max_length=20)
+    condition: ConditionGroup | None = None
 
 
 class AnalyzeMarketResponse(Contract):
@@ -149,6 +153,7 @@ class SearchResponse(Contract):
 class ProductResponse(Contract):
     identification: ProductIdentification
     image_url: str | None
+    photo_count: int
     created_at: datetime
 
 
