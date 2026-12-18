@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ComparableListing, ListingType } from "@contracts/market";
 import { Button } from "@/components/ui/button";
+import { ItemPhoto } from "@/components/ui/item-photo";
 import { cn } from "@/lib/cn";
 import { money, shortDate, sourceName } from "@/lib/format";
 
@@ -30,8 +31,8 @@ export function ListingsTable({ listings }: { listings: ComparableListing[] }) {
               setAll(false);
             }}
             className={cn(
-              "min-h-11 rounded-md border border-line px-4 hover:border-ink",
-              type === value && "border-ink bg-ink text-white",
+              "min-h-11 rounded-md border border-line px-3 text-sm font-semibold transition-colors hover:border-brand",
+              type === value && (value === "active" ? "border-asking bg-asking/5 text-asking" : "border-sold bg-tint text-sold"),
             )}
           >
             {value === "active" ? "For sale" : "Sold"} ({groups[value].length})
@@ -61,14 +62,17 @@ export function ListingsTable({ listings }: { listings: ComparableListing[] }) {
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-medium underline underline-offset-4 hover:decoration-2"
+                      className="flex items-center gap-3 font-medium underline-offset-4 hover:text-brand hover:underline"
                     >
-                      {item.title}
+                      <ItemPhoto src={item.image_url} alt="" className="size-14" />
+                      <span>
+                        {item.title}
+                        <span className="block text-sm font-normal text-muted">{sourceName(item.source)}</span>
+                      </span>
                     </a>
-                    <p className="text-sm text-muted">{sourceName(item.source)}</p>
                   </td>
                   <td className="tabular py-3 pr-4 text-right whitespace-nowrap">
-                    <span className="font-semibold">{money(item.price, item.currency)}</span>
+                    <span className={cn("font-semibold", type === "active" ? "text-asking" : "text-sold")}>{money(item.price, item.currency)}</span>
                     {item.original_currency !== item.currency && (
                       <p className="text-sm text-muted">{money(item.original_price, item.original_currency)}</p>
                     )}
@@ -78,7 +82,7 @@ export function ListingsTable({ listings }: { listings: ComparableListing[] }) {
                   </td>
                   <td className="py-3 pr-4">{item.size ?? "Not stated"}</td>
                   <td className="py-3 pr-4 capitalize">{item.condition ?? "Not stated"}</td>
-                  <td className="py-3 pr-4">{item.product_match === "exact" ? "Exact" : "Similar"}</td>
+                  <td className="py-3 pr-4">{item.product_match === "exact" ? "Exact" : item.product_match === "approximate" ? "Similar" : "Unknown"}</td>
                   <td className="py-3 whitespace-nowrap">{shortDate(item.sold_at ?? item.observed_at)}</td>
                 </tr>
               ))}

@@ -1,36 +1,32 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button } from "./button";
-import { inputStyles } from "./field";
 
-/** Opens the discover page with the typed words. */
 export function SearchForm() {
   const router = useRouter();
-  const [query, setQuery] = useState("");
   return (
     <form
       role="search"
-      className="flex gap-2"
+      className="flex h-[3.375rem] items-center gap-3 rounded-2xl border border-[#d6e0f0] bg-white py-1.5 pr-2 pl-4 shadow-[0_3px_10px_#193e7908] transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10"
       onSubmit={(event) => {
         event.preventDefault();
-        if (query.trim()) router.push(`/discover?q=${encodeURIComponent(query.trim())}`);
+        const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+        router.push(query ? `/discover?q=${encodeURIComponent(query)}` : "/discover");
       }}
     >
+      <Search size={20} className="shrink-0 text-muted" aria-hidden />
       <input
         type="search"
+        name="q"
+        maxLength={200}
         aria-label="Search for clothes and shoes"
-        placeholder="Leather jacket under 1000 kr"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        className={inputStyles}
+        placeholder="Search brand or item"
+        className="h-full min-w-0 flex-1 placeholder:text-muted focus:outline-none"
       />
-      <Button type="submit" variant="secondary">
-        <Search size={18} aria-hidden />
-        Search
-      </Button>
+      <button type="submit" className="grid size-10 shrink-0 place-items-center rounded-xl bg-paper transition hover:bg-brand hover:text-white" aria-label="Search">
+        <ArrowRight size={20} aria-hidden />
+      </button>
     </form>
   );
 }

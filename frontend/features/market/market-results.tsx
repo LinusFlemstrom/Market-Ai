@@ -44,8 +44,8 @@ function Headline({ analysis }: { analysis: MarketAnalysis }) {
   return (
     <div className="grid gap-8 border-b border-line pb-6 sm:grid-cols-2">
       <div>
-        <p>Typically sells for</p>
-        <p className="tabular text-5xl font-bold tracking-tight">{money(summary.median_sold_price, currency)}</p>
+        <p className="font-semibold">Typically sells for</p>
+        <p className="tabular my-2 text-4xl font-bold tracking-tight text-sold sm:text-5xl">{money(summary.median_sold_price, currency)}</p>
         <p className="mt-1 text-muted">
           {quality.sold_sample_size > 0
             ? `Median of ${quality.sold_sample_size} completed sales in the last 4 months`

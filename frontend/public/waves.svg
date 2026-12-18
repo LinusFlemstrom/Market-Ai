@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 600" preserveAspectRatio="none" fill="none" stroke-width="1">
+  <defs>
+    <linearGradient id="tint">
+      <stop stop-color="#6f89f9" stop-opacity=".8"/>
+      <stop offset=".45" stop-color="#5280f4" stop-opacity=".12"/>
+      <stop offset=".72" stop-color="#fff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#6c92ff" stop-opacity=".45"/>
+    </linearGradient>
+    <g id="band" stroke="url(#tint)">
+      <path d="M-20 320C400 350 500 810 864 420S1220 520 1520 140"/>
+      <path d="M-20 328C400 364 500 801 864 424S1220 528 1520 153"/>
+      <path d="M-20 336C400 378 500 792 864 428S1220 536 1520 166"/>
+      <path d="M-20 344C400 392 500 783 864 432S1220 544 1520 179"/>
+      <path d="M-20 352C400 406 500 774 864 436S1220 552 1520 192"/>
+      <path d="M-20 360C400 420 500 765 864 440S1220 560 1520 205"/>
+      <path d="M-20 368C400 434 500 756 864 444S1220 568 1520 218"/>
+      <path d="M-20 376C400 448 500 747 864 448S1220 576 1520 231"/>
+      <path d="M-20 384C400 462 500 738 864 452S1220 584 1520 244"/>
+      <path d="M-20 392C400 476 500 729 864 456S1220 592 1520 257"/>
+      <path d="M-20 400C400 490 500 720 864 460S1220 600 1520 270"/>
+      <path d="M-20 408C400 504 500 711 864 464S1220 608 1520 283"/>
+    </g>
+  </defs>
+  <use href="#band"/>
+  <use href="#band" transform="translate(0 60) scale(1 1.08)" opacity=".7"/>
+</svg>
