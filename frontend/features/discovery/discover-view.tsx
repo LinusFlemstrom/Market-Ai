@@ -7,6 +7,7 @@ import type { SearchResponse } from "@contracts/api";
 import { Button } from "@/components/ui/button";
 import { Field, inputStyles } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { listingKey, ListingViewer } from "@/features/listings/listing-navigation";
 import { api, messageOf } from "@/lib/api";
 import { useCurrency } from "@/lib/storage";
 import { PhotoPicker } from "./photo-picker";
@@ -285,6 +286,7 @@ export function DiscoverView() {
 
       <section ref={resultsRegion} tabIndex={-1} aria-label="Search results" className="focus:outline-none">
         <Results result={result} blocked={blocked} sort={sort} onSort={changeSort} onRetry={retry} />
+        {result.status === "idle" && !ready && <ListingViewer listings={[]} backLabel="Back to search" />}
       </section>
     </div>
   );
@@ -336,6 +338,7 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
         <Notice key={notice} tone="caution" title={notice} />
       ))}
       <ProviderNotice providers={providers} />
+      <ListingViewer listings={sorted} backLabel="Back to results" salesQuery={query} />
       {identification && <PhotoResult identification={identification} hasWords={hasWords} photo={result.photo} />}
 
       {listings.length === 0 ? (
@@ -377,7 +380,7 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
           </div>
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {sorted.map((listing) => (
-              <ListingCard key={`${listing.source}-${listing.listing_id}`} listing={listing} />
+              <ListingCard key={listingKey(listing)} listing={listing} />
             ))}
           </ul>
         </section>

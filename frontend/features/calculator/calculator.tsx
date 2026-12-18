@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import { money, percent } from "@/lib/format";
-import { calculateProfit, parseAmount } from "@/lib/profit";
+import { amountError, calculateProfit, parseAmount } from "@/lib/profit";
 import { useCurrency } from "@/lib/storage";
 
 const FIELDS = [
@@ -19,24 +19,29 @@ const FIELDS = [
 
 type Name = (typeof FIELDS)[number]["name"];
 
-export function Calculator({ resale, currency: fixed }: { resale?: number | null; currency?: string }) {
+interface CalculatorProps {
+  purchase?: number | null;
+  resale?: number | null;
+  shipping?: number | null;
+  currency?: string;
+}
+
+export function useCalculator({ purchase, resale, shipping, currency: fixed }: CalculatorProps) {
   const [preferred] = useCurrency();
   const currency = fixed ?? preferred;
   const initial = {
-    purchase: "",
-    resale: resale ? String(Math.round(resale)) : "",
+    purchase: purchase?.toString() ?? "",
+    resale: resale?.toString() ?? "",
     feePercent: "10",
-    shipping: "",
+    shipping: shipping?.toString() ?? "",
     other: "",
   };
-  const [text, setText] = useState<Record<Name, string>>(initial);
+  // Only store edits. A completed-sales lookup can update the defaults while someone edits a cost.
+  const [edits, setEdits] = useState<Partial<Record<Name, string>>>({});
+  const text = { ...initial, ...edits };
 
   const amount = (name: Name) => parseAmount(text[name]);
-  const errorFor = (name: Name) => {
-    const value = amount(name);
-    if (value === null) return "Write a number, for example 250.";
-    return name === "feePercent" && value > 100 ? "A fee cannot be over 100%." : null;
-  };
+  const errorFor = (name: Name) => amountError(text[name], name === "feePercent");
   const valid = FIELDS.every(({ name }) => errorFor(name) === null);
   const ready = valid && amount("purchase")! > 0 && amount("resale")! > 0;
   const profit = ready
@@ -49,30 +54,46 @@ export function Calculator({ resale, currency: fixed }: { resale?: number | null
       })
     : null;
 
+  return { currency, amount, errorFor, valid, profit, text, edits, setEdits };
+}
+
+export function CalculatorFields({ calculator }: { calculator: ReturnType<typeof useCalculator> }) {
+  const { currency, text, errorFor, setEdits } = calculator;
+  return (
+    <div className="grid content-start gap-4 sm:grid-cols-2">
+      <div className="flex items-center justify-between sm:col-span-2">
+        <h3 className="text-lg font-semibold">Prices and costs</h3>
+        <Button variant="quiet" className="text-sm" onClick={() => setEdits({})}>
+          <RotateCcw size={15} aria-hidden />Reset
+        </Button>
+      </div>
+      {FIELDS.map(({ name, label }) => (
+        <Field
+          key={name}
+          className={name === "feePercent" ? "sm:col-span-2" : "min-w-0"}
+          label={label}
+          suffix={name === "feePercent" ? "%" : currency}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0"
+          value={text[name]}
+          error={errorFor(name)}
+          onChange={(event) => {
+            const value = event.target.value;
+            setEdits((previous) => ({ ...previous, [name]: value }));
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function Calculator(props: CalculatorProps) {
+  const calculator = useCalculator(props);
+  const { currency, amount, profit } = calculator;
   return (
     <div className="grid grid-cols-1 gap-6 rounded-3xl border border-line/60 bg-surface p-5 shadow-card md:grid-cols-2 md:p-8">
-      <div className="grid content-start gap-4 sm:grid-cols-2">
-        <div className="flex items-center justify-between sm:col-span-2">
-          <h3 className="text-lg font-semibold">Prices and costs</h3>
-          <Button variant="quiet" className="text-sm" onClick={() => setText(initial)}>
-            <RotateCcw size={15} aria-hidden />Reset
-          </Button>
-        </div>
-        {FIELDS.map(({ name, label }) => (
-          <Field
-            key={name}
-            className={name === "feePercent" ? "sm:col-span-2" : "min-w-0"}
-            label={label}
-            suffix={name === "feePercent" ? "%" : currency}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            value={text[name]}
-            error={errorFor(name)}
-            onChange={(event) => setText({ ...text, [name]: event.target.value })}
-          />
-        ))}
-      </div>
+      <CalculatorFields calculator={calculator} />
       <div aria-live="polite" className="flex min-w-0 flex-col justify-center rounded-2xl bg-linear-to-br from-tint to-paper p-5 sm:p-7">
         {profit ? (
           <>

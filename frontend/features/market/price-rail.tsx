@@ -1,4 +1,5 @@
 import type { MarketAnalysis } from "@contracts/market";
+import { listingKey, ListingLink } from "@/features/listings/listing-navigation";
 import { cn } from "@/lib/cn";
 import { money, sourceName } from "@/lib/format";
 import { layoutRail, positionOn, priceTicks, type RailMark } from "@/lib/rail";
@@ -7,11 +8,9 @@ const STEP = 15;
 
 function Marks({ marks, currency, above }: { marks: RailMark[]; currency: string; above: boolean }) {
   return marks.map(({ listing, left, level }) => (
-    <a
-      key={`${listing.source}-${listing.listing_id}`}
-      href={listing.url}
-      target="_blank"
-      rel="noreferrer"
+    <ListingLink
+      key={listingKey(listing)}
+      listing={listing}
       aria-label={`${above ? "Asking" : "Sold for"} ${money(listing.price, currency)}, ${listing.title}, ${sourceName(listing.source)}`}
       className="group absolute -ml-2 flex size-4 items-center justify-center hover:z-10 focus-visible:z-10"
       style={{ left: `${left}%`, [above ? "bottom" : "top"]: 6 + level * STEP }}
@@ -35,7 +34,7 @@ function Marks({ marks, currency, above }: { marks: RailMark[]; currency: string
         <span className="block">{listing.title}</span>
         <span className="mt-1 block opacity-80">{sourceName(listing.source)}</span>
       </span>
-    </a>
+    </ListingLink>
   ));
 }
 

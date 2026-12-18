@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { AnalyzeMarketRequest } from "@contracts/api";
+import type { AnalyzeMarketRequest, SalesRequest } from "@contracts/api";
 import * as schemas from "./schemas";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -72,6 +72,14 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+    }),
+
+  sales: (body: SalesRequest, signal?: AbortSignal) =>
+    call(schemas.salesResponse, "/market/sales", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
     }),
 
   search(input: SearchInput, signal?: AbortSignal) {

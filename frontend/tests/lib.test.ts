@@ -13,6 +13,7 @@ describe("contracts", () => {
   it.each([
     ["identify", schemas.identifyResponse],
     ["market", schemas.marketResponse],
+    ["sales", schemas.salesResponse],
     ["search", schemas.searchResponse],
     ["product", schemas.productResponse],
     ["health", schemas.healthResponse],
