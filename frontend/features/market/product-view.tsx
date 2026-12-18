@@ -4,12 +4,15 @@ import { Bookmark, BookmarkCheck, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { AnalyzeMarketResponse, ProductResponse } from "@contracts/api";
-import type { ProductDetails } from "@contracts/product";
+import type { ProductDetails, ProductIdentification } from "@contracts/product";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { AddTagPhoto } from "@/features/scanner/add-tag-photo";
+import { MAX_PHOTOS } from "@/features/scanner/photos";
 import { api, ApiFailure, messageOf } from "@/lib/api";
 import { percent, productTitle } from "@/lib/format";
 import { useCurrency, useSaved } from "@/lib/storage";
+import { ALL_ITEMS, LimitForm, type Limits } from "./limit-form";
 import { MarketResults } from "./market-results";
 import { ProductEditor } from "./product-editor";
 
@@ -30,11 +33,11 @@ export function ProductView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
 
   const analyze = useCallback(
-    async (details: ProductDetails) => {
+    async (details: ProductDetails, limits: Limits) => {
       setBusy(true);
       setError(null);
       try {
-        setMarket(await api.analyze({ product_id: id, product: details, currency }));
+        setMarket(await api.analyze({ product_id: id, product: details, currency, ...limits }));
         setProduct(await api.product(id));
         setEditing(false);
       } catch (cause) {
@@ -61,7 +64,7 @@ export function ProductView({ id }: { id: string }) {
         setMarket(known);
         // An uncertain result waits for the user: prices for the wrong product are worse than none.
         const certain = loaded.identification.identification_status === "identified";
-        if (!known && certain) void analyze(loaded.identification.product);
+        if (!known && certain) void analyze(loaded.identification.product, ALL_ITEMS);
       } catch (cause) {
         if (signal.aborted) return;
         const missing = cause instanceof ApiFailure && cause.code === "product_not_found";
@@ -73,6 +76,19 @@ export function ProductView({ id }: { id: string }) {
     // The currency only matters for new analyses, so changing it must not reload the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function onIdentified({ identification_status, product: details }: ProductIdentification) {
+    setMarket(null);
+    setEditing(false);
+    setError(null);
+    try {
+      setProduct(await api.product(id));
+    } catch (cause) {
+      setError(messageOf(cause));
+      return;
+    }
+    if (identification_status === "identified") await analyze(details, ALL_ITEMS);
+  }
 
   if (failure) {
     return (
@@ -98,6 +114,8 @@ export function ProductView({ id }: { id: string }) {
   const { identification, image_url } = product;
   const { product: details, confidence, identification_status: status } = identification;
   const isSaved = saved.items.some((item) => item.id === id);
+  const limits = market ? { size: market.analysis.size, condition: market.analysis.condition } : ALL_ITEMS;
+  const photosLeft = MAX_PHOTOS - product.photo_count;
   const needsAnswer = !market && status !== "identified";
   const title = productTitle(details);
   const facts = [details.color, details.category, identification.attributes.material].filter(Boolean).join(", ");
@@ -123,6 +141,16 @@ export function ProductView({ id }: { id: string }) {
                 ? " by you."
                 : "."}
           </p>
+          {identification.evidence.length > 0 && (
+            <div className="mt-3">
+              <p className="font-medium">{product.photo_count > 1 ? "What the photos show" : "What the photo shows"}</p>
+              <ul className="list-disc pl-5 text-muted">
+                {identification.evidence.map((clue) => (
+                  <li key={clue}>{clue}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {!needsAnswer && (
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
@@ -144,7 +172,7 @@ export function ProductView({ id }: { id: string }) {
                 {isSaved ? <BookmarkCheck size={18} aria-hidden /> : <Bookmark size={18} aria-hidden />}
                 {isSaved ? "Saved" : "Save"}
               </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => analyze(details)}>
+              <Button variant="secondary" disabled={busy} onClick={() => analyze(details, limits)}>
                 <RefreshCw size={18} aria-hidden />
                 Update prices
               </Button>
@@ -170,20 +198,48 @@ export function ProductView({ id }: { id: string }) {
           </h2>
           {needsAnswer && (
             <p className="mb-4 max-w-prose text-muted">
-              The photo was not enough to be sure. Check the details first, so the prices are for the right item.
+              The photo was not enough to be sure, and prices for the wrong item would mislead you.
+              {photosLeft > 0 && " The label often names the exact model."}
             </p>
+          )}
+          {photosLeft > 0 && (
+            <>
+              <AddTagPhoto productId={id} photosLeft={photosLeft} onIdentified={onIdentified} />
+              <p className="my-4 font-medium">Or fill it in yourself</p>
+            </>
           )}
           <ProductEditor
             identification={identification}
             busy={busy}
-            onSubmit={analyze}
+            onSubmit={(corrected) => analyze(corrected, ALL_ITEMS)}
             onCancel={needsAnswer ? undefined : () => setEditing(false)}
           />
         </section>
       )}
 
       {busy && <p role="status">Asking the marketplaces for listings and sales</p>}
-      {market && <MarketResults market={market} />}
+      {market && (
+        <div className="grid grid-cols-1 gap-6">
+          <LimitForm
+            key={`${limits.size}-${limits.condition}`}
+            limits={limits}
+            suggestedSize={identification.attributes.size}
+            busy={busy}
+            onApply={(next) => analyze(details, next)}
+          />
+          {market.analysis.currency !== currency && !busy && (
+            <Notice
+              title={`These prices are in ${market.analysis.currency}`}
+              action={
+                <Button variant="secondary" onClick={() => analyze(details, limits)}>
+                  Show in {currency}
+                </Button>
+              }
+            />
+          )}
+          <MarketResults key={market.analysis.currency} market={market} />
+        </div>
+      )}
     </div>
   );
 }
