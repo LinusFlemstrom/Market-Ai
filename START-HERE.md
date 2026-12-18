@@ -16,7 +16,7 @@ placeholders. You need **no API keys**: the app runs on made-up test data.
 
 You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js 22 LTS](https://nodejs.org).
 
-Unzip to a **short path**, such as `C:\dev\Market-Ai`. Long Windows paths break the installation.
+Clone the repository to a **short path**, such as `C:\dev\Market-Ai`. Long Windows paths break the installation.
 Open a terminal in that folder.
 
 Windows (PowerShell):
@@ -76,13 +76,13 @@ Do one part at a time. Each has its own brief, with a prompt you can give to an 
 - **Only change these:** `frontend/features/discovery/`, `frontend/features/saved/`,
   `frontend/tests/discover.test.ts` and `frontend/tests/saved.test.ts`. Add as many files as you like there.
 - You may **use** anything in `frontend/lib/` and `frontend/components/ui/`, but do not edit it. Need a
-  change or a new package? Write it in your notes and we will make it.
+  change or a new package? Write it in your pull request and we will make it.
 - Keep the names `DiscoverView` and `SavedView`, because the pages import them.
 - **Never make up data.** A missing price shows "No data", never 0. Asking prices and completed sales are
   never mixed. Every listing links to its source.
 - Asking prices are orange (`asking`) and sales are blue (`sold`), as on the product page.
 
-## 5. Check before you send
+## 5. Check before you hand it in
 
 In the `frontend` folder, all three must finish without errors:
 
@@ -94,15 +94,23 @@ npm run build
 
 Then go through the "Done when" list in both briefs.
 
-## 6. Send back
+## 6. Hand it in
 
-Zip and send only these:
+Use one branch and one pull request for each part, so part 1 can be merged before part 2 is finished:
 
-- `frontend/features/discovery/`
-- `frontend/features/saved/`
-- `frontend/tests/discover.test.ts` and `frontend/tests/saved.test.ts`
-- A short note: what works, what does not, and anything you want changed outside your folders
+```powershell
+git switch main
+git pull
+git switch -c feature/discover
+```
 
-Do not send `node_modules`, `.next`, `.venv` or `.env`.
+Commit as you go. When the checks in step 5 pass, push the branch and open a pull request into `main`:
 
-You can send part 1 before part 2 is finished.
+```powershell
+git push -u origin feature/discover
+```
+
+Then do the same for part 2 on `feature/saved`. Write in the pull request what works, what does not, and
+anything you want changed outside your folders.
+
+Never commit `.env`, `node_modules`, `.next` or `.venv`. Git already ignores them.
