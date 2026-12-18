@@ -4,9 +4,10 @@ import { ItemPhoto } from "@/components/ui/item-photo";
 import { api } from "@/lib/api";
 import { money, productTitle } from "@/lib/format";
 import { LEVELS, RELIABILITY, TRENDS } from "./saved-card";
-import { marketOf, type Row } from "./saved-logic";
+import { coverage, marketOf, type Row } from "./saved-logic";
 
 const ROWS: [label: string, value: (analysis: MarketAnalysis) => string][] = [
+  ["Prices cover", (a) => coverage(a)],
   ["Median sold price", (a) => money(a.market_summary.median_sold_price, a.currency)],
   ["Median asking price", (a) => money(a.market_summary.median_listing, a.currency)],
   ["Lowest asking price", (a) => money(a.market_summary.lowest_listing, a.currency)],

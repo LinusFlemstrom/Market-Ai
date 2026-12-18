@@ -1,4 +1,5 @@
 import type { AnalyzeMarketResponse, ProductResponse } from "@contracts/api";
+import type { MarketAnalysis } from "@contracts/market";
 import type { SavedProduct } from "@/lib/storage";
 
 export interface PriceChange {
@@ -11,8 +12,8 @@ export interface PriceChange {
 }
 
 /**
- * The change from the saved price to today's. Null when either price is missing or the currencies
- * differ: a change across currencies would be made up.
+ * The change from the saved price to today's, in whole units as the prices are shown. Null when either
+ * price is missing or the currencies differ: a change across currencies would be made up.
  */
 export function priceChange(
   now: number | null,
@@ -21,10 +22,13 @@ export function priceChange(
   thenCurrency: string,
 ): PriceChange | null {
   if (now === null || then === null || nowCurrency !== thenCurrency) return null;
-  const amount = now - then;
+  // Otherwise a change of a few öre would read "Down 0 kr".
+  const wholeNow = Math.round(now);
+  const wholeThen = Math.round(then);
+  const amount = wholeNow - wholeThen;
   return {
     amount,
-    percent: then === 0 ? null : (amount / then) * 100,
+    percent: wholeThen === 0 ? null : (amount / wholeThen) * 100,
     direction: amount > 0 ? "up" : amount < 0 ? "down" : "same",
     currency: nowCurrency,
   };
@@ -43,6 +47,20 @@ export interface Row {
 
 export function marketOf(row: Row): AnalyzeMarketResponse | null {
   return row.state.status === "ready" ? row.state.market : null;
+}
+
+export type Limits = Pick<MarketAnalysis, "size" | "condition">;
+
+/** The size and condition the latest prices were limited to, so an update keeps what the product page set. */
+export function limitsOf(market: AnalyzeMarketResponse | null): Limits {
+  return { size: market?.analysis.size ?? null, condition: market?.analysis.condition ?? null };
+}
+
+/** Which items the prices cover. */
+export function coverage({ size, condition }: Limits): string {
+  if (size === null && condition === null) return "All sizes and conditions";
+  if (size === null) return condition === "new" ? "Only new items" : "Only used items";
+  return condition === null ? `Only size ${size}` : `Only size ${size}, ${condition}`;
 }
 
 export function soldChange(row: Row): PriceChange | null {
@@ -115,4 +133,39 @@ export const MAX_COMPARE = 4;
 export function toggleCompare(picked: string[], id: string): string[] {
   if (picked.includes(id)) return picked.filter((known) => known !== id);
   return picked.length >= MAX_COMPARE ? picked : [...picked, id];
+}
+
+export interface Progress {
+  total: number;
+  done: number;
+  failed: number;
+}
+
+export function progressText(progress: Progress | null): string {
+  if (!progress) return "";
+  const { total, done, failed } = progress;
+  if (done < total) return `Updating prices: product ${done + 1} of ${total}`;
+  if (failed === 0) return `Prices updated for ${total === 1 ? "the product" : `all ${total} products`}.`;
+  return `Prices updated for ${total - failed} of ${total} products. ${failed} could not be updated, see below.`;
+}
+
+/**
+ * Runs the jobs one after another, because the marketplaces limit how often we may ask. A failure moves on
+ * to the next job. Once `stopped` says so, no further job starts.
+ */
+export async function runInOrder<T>(
+  jobs: T[],
+  run: (job: T) => Promise<boolean>,
+  report: (progress: Progress) => void,
+  stopped: () => boolean = () => false,
+): Promise<Progress> {
+  let progress: Progress = { total: jobs.length, done: 0, failed: 0 };
+  report(progress);
+  for (const job of jobs) {
+    if (stopped()) break;
+    const worked = await run(job).catch(() => false);
+    progress = { ...progress, done: progress.done + 1, failed: progress.failed + (worked ? 0 : 1) };
+    report(progress);
+  }
+  return progress;
 }

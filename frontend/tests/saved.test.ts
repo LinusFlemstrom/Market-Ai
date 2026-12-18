@@ -3,11 +3,16 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   askingChange,
+  coverage,
+  limitsOf,
   MAX_COMPARE,
   priceChange,
+  progressText,
+  runInOrder,
   soldChange,
   sortRows,
   toggleCompare,
+  type Progress,
   type Row,
 } from "@/features/saved/saved-logic";
 import * as schemas from "@/lib/schemas";
@@ -68,6 +73,24 @@ describe("price change since saving", () => {
     expect(priceChange(50, "SEK", 0, "SEK")).toEqual({ amount: 50, percent: null, direction: "up", currency: "SEK" });
   });
 
+  it("compares whole units, as the prices are shown", () => {
+    expect(priceChange(1000.4, "SEK", 1000.2, "SEK")?.direction).toBe("same");
+    expect(priceChange(999.6, "SEK", 1000.4, "SEK")).toEqual({ amount: 0, percent: 0, direction: "same", currency: "SEK" });
+    expect(priceChange(1000.6, "SEK", 1000.4, "SEK")?.amount).toBe(1);
+  });
+
+  it("shows nothing when today's prices are in another currency than the saved ones", () => {
+    const item = row("a", "2026-12-01", { sold: 1000, asking: 2000 }, { sold: 90, asking: 180, currency: "EUR" });
+    expect(soldChange(item)).toBeNull();
+    expect(askingChange(item)).toBeNull();
+  });
+
+  it("shows the sold change even when no asking price was saved", () => {
+    const item = row("a", "2026-12-01", { sold: 1000, asking: null }, { sold: 1200, asking: 1500 });
+    expect(soldChange(item)?.amount).toBe(200);
+    expect(askingChange(item)).toBeNull();
+  });
+
   it("keeps sold prices and asking prices apart", () => {
     const item = row("a", "2026-12-01", { sold: 1000, asking: 2000 }, { sold: 1100, asking: 1800 });
     expect(soldChange(item)?.amount).toBe(100);
@@ -112,6 +135,15 @@ describe("sorting", () => {
     expect(ids(sortRows(mixed, "sold"))).toEqual(["sek-high", "sek-low", "eur"]);
   });
 
+  it("puts products whose rise can't be worked out last", () => {
+    const mixed = [
+      row("other-currency", "2026-12-03", { sold: 1000 }, { sold: 90, currency: "EUR" }),
+      row("from-zero", "2026-12-02", { sold: 0 }, { sold: 500 }),
+      row("fall", "2026-11-01", { sold: 1000 }, { sold: 800 }),
+    ];
+    expect(ids(sortRows(mixed, "rise"))).toEqual(["fall", "other-currency", "from-zero"]);
+  });
+
   it("does not change the list it was given", () => {
     sortRows(rows, "sold");
     expect(ids(rows)[0]).toBe("old-rise");
@@ -126,5 +158,76 @@ describe("comparison", () => {
     expect(full).toHaveLength(MAX_COMPARE);
     expect(toggleCompare(full, "e")).toEqual(full);
     expect(toggleCompare(full, "c")).toEqual(["a", "b", "d"]);
+  });
+});
+
+describe("size and condition", () => {
+  const limited = (size: string | null, condition: "new" | "used" | null) => ({
+    ...market,
+    analysis: { ...market.analysis, size, condition },
+  });
+
+  it("keeps the limits of the latest prices when updating", () => {
+    expect(limitsOf(null)).toEqual({ size: null, condition: null });
+    expect(limitsOf(limited(null, null))).toEqual({ size: null, condition: null });
+    expect(limitsOf(limited("42", "used"))).toEqual({ size: "42", condition: "used" });
+  });
+
+  it("says which items the prices cover", () => {
+    expect(coverage({ size: null, condition: null })).toBe("All sizes and conditions");
+    expect(coverage({ size: "42", condition: null })).toBe("Only size 42");
+    expect(coverage({ size: null, condition: "new" })).toBe("Only new items");
+    expect(coverage({ size: "M", condition: "used" })).toBe("Only size M, used");
+  });
+});
+
+describe("updating all prices", () => {
+  it("asks for one product at a time and moves on after a failure", async () => {
+    let running = 0;
+    let most = 0;
+    const asked: string[] = [];
+    const reports: Progress[] = [];
+    const result = await runInOrder(
+      ["a", "b", "c"],
+      async (id) => {
+        running += 1;
+        most = Math.max(most, running);
+        asked.push(id);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        running -= 1;
+        if (id === "b") throw new Error("offline");
+        return id !== "c";
+      },
+      (progress) => reports.push(progress),
+    );
+    expect(most).toBe(1);
+    expect(asked).toEqual(["a", "b", "c"]);
+    expect(result).toEqual({ total: 3, done: 3, failed: 2 });
+    expect(reports.map((progress) => progress.done)).toEqual([0, 1, 2, 3]);
+    expect(progressText(result)).toBe("Prices updated for 1 of 3 products. 2 could not be updated, see below.");
+  });
+
+  it("starts no further product once stopped", async () => {
+    const asked: string[] = [];
+    let stop = false;
+    const result = await runInOrder(
+      ["a", "b", "c"],
+      async (id) => {
+        asked.push(id);
+        stop = true;
+        return true;
+      },
+      () => {},
+      () => stop,
+    );
+    expect(asked).toEqual(["a"]);
+    expect(result.done).toBe(1);
+  });
+
+  it("describes the progress", () => {
+    expect(progressText(null)).toBe("");
+    expect(progressText({ total: 3, done: 1, failed: 0 })).toBe("Updating prices: product 2 of 3");
+    expect(progressText({ total: 1, done: 1, failed: 0 })).toBe("Prices updated for the product.");
+    expect(progressText({ total: 4, done: 4, failed: 0 })).toBe("Prices updated for all 4 products.");
   });
 });

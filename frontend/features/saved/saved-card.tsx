@@ -6,17 +6,25 @@ import { ItemPhoto } from "@/components/ui/item-photo";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { dateTime, money, percent, productTitle, shortDate } from "@/lib/format";
-import { askingChange, MAX_COMPARE, soldChange, type PriceChange, type Row } from "./saved-logic";
+import { askingChange, coverage, MAX_COMPARE, soldChange, type PriceChange, type Row } from "./saved-logic";
 
 export const LEVELS = { high: "High", moderate: "Moderate", low: "Low", unknown: "Insufficient data" };
 export const TRENDS = { increasing: "Rising", stable: "Stable", decreasing: "Falling", unknown: "Insufficient data" };
 export const RELIABILITY = { high: "High", medium: "Medium", low: "Low", insufficient_data: "Too few sales" };
 
-function ChangeText({ change, savedCurrency, nowCurrency }: { change: PriceChange | null; savedCurrency: string; nowCurrency: string }) {
+interface ChangeTextProps {
+  change: PriceChange | null;
+  /** The price when the product was saved. */
+  then: number | null;
+  savedCurrency: string;
+  nowCurrency: string;
+}
+
+function ChangeText({ change, then, savedCurrency, nowCurrency }: ChangeTextProps) {
   if (!change) {
     return (
       <span className="text-muted">
-        {savedCurrency !== nowCurrency
+        {then !== null && savedCurrency !== nowCurrency
           ? `Saved in ${savedCurrency}. Update prices to see the change.`
           : "Change since saving: No data"}
       </span>
@@ -31,7 +39,11 @@ function ChangeText({ change, savedCurrency, nowCurrency }: { change: PriceChang
     );
   }
   const up = change.direction === "up";
-  const share = change.percent === null ? "" : ` (${up ? "+" : "−"}${percent(Math.abs(change.percent))})`;
+  // A share that would read 0% says nothing next to the amount.
+  const share =
+    change.percent === null || Math.abs(change.percent) < 0.05
+      ? ""
+      : ` (${up ? "+" : "−"}${percent(Math.abs(change.percent))})`;
   return (
     <span className="tabular inline-flex items-center gap-1 font-medium">
       {up ? <ArrowUp size={16} aria-hidden /> : <ArrowDown size={16} aria-hidden />}
@@ -109,6 +121,7 @@ export function SavedCard({
           <p className="text-sm text-muted">
             Saved {shortDate(item.at)}
             {analysis && ` · Prices checked ${dateTime(analysis.analysis_timestamp)}`}
+            {analysis && (analysis.size !== null || analysis.condition !== null) && ` · ${coverage(analysis)}`}
           </p>
         </div>
       </div>
@@ -120,8 +133,8 @@ export function SavedCard({
       {state.status === "error" && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-danger">The prices could not be loaded. {state.message}</p>
-          <Button variant="secondary" onClick={onRetry}>
-            Try again
+          <Button variant="secondary" disabled={locked} onClick={onRetry}>
+            Try again<span className="sr-only"> loading prices for {title}</span>
           </Button>
         </div>
       )}
@@ -129,10 +142,10 @@ export function SavedCard({
       {analysis && (
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Figure label="Median sold price" swatch="bg-sold" value={money(analysis.market_summary.median_sold_price, analysis.currency)}>
-            <ChangeText change={soldChange(row)} savedCurrency={item.currency} nowCurrency={analysis.currency} />
+            <ChangeText change={soldChange(row)} then={item.soldThen} savedCurrency={item.currency} nowCurrency={analysis.currency} />
           </Figure>
           <Figure label="Median asking price" swatch="bg-asking" value={money(analysis.market_summary.median_listing, analysis.currency)}>
-            <ChangeText change={askingChange(row)} savedCurrency={item.currency} nowCurrency={analysis.currency} />
+            <ChangeText change={askingChange(row)} then={item.askingThen} savedCurrency={item.currency} nowCurrency={analysis.currency} />
           </Figure>
           <Figure label="Demand" value={LEVELS[analysis.demand.level]}>
             <span className="text-muted">Trend: {TRENDS[analysis.demand.trend]}</span>
@@ -140,11 +153,7 @@ export function SavedCard({
         </dl>
       )}
 
-      {busy && (
-        <p role="status" className="text-muted">
-          Updating prices
-        </p>
-      )}
+      {busy && <p className="text-muted">Updating prices</p>}
       {updateError && (
         <p role="alert" className="text-danger">
           The prices could not be updated. {updateError}
@@ -153,12 +162,20 @@ export function SavedCard({
 
       <div className="flex flex-wrap items-center gap-2">
         {canUpdate && (
-          <Button variant="secondary" disabled={busy || locked} onClick={onUpdate}>
-            <RefreshCw size={18} aria-hidden />
+          <Button
+            variant="secondary"
+            aria-disabled={busy || locked}
+            onClick={() => {
+              if (!busy && !locked) onUpdate();
+            }}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          >
+            <RefreshCw size={18} className={busy ? "animate-spin" : undefined} aria-hidden />
             Update prices<span className="sr-only"> for {title}</span>
           </Button>
         )}
-        {state.status !== "missing" && (
+        {/* A product that turns out to be gone keeps a ticked box, so it can leave the comparison. */}
+        {(state.status !== "missing" || compared) && (
           <label
             className={cn(
               "inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 hover:border-ink",

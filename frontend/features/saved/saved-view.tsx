@@ -7,34 +7,42 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { inputStyles } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { api, ApiFailure, messageOf } from "@/lib/api";
+import { productTitle } from "@/lib/format";
 import { useSaved, type SavedProduct } from "@/lib/storage";
 import { CompareTable } from "./compare-table";
 import { SavedCard } from "./saved-card";
 import {
+  limitsOf,
   marketOf,
   MAX_COMPARE,
+  progressText,
+  runInOrder,
   SAVED_SORT_LABELS,
   sortRows,
   toggleCompare,
+  type Progress,
   type Row,
   type RowState,
   type SavedSort,
 } from "./saved-logic";
 
-interface Progress {
-  total: number;
-  done: number;
-  failed: number;
-}
-
 const LOADING: RowState = { status: "loading" };
 
-function progressText(progress: Progress | null): string {
-  if (!progress) return "";
-  const { total, done, failed } = progress;
-  if (done < total) return `Updating prices: product ${done + 1} of ${total}`;
-  if (failed === 0) return `Prices updated for ${total === 1 ? "the product" : `all ${total} products`}.`;
-  return `Prices updated for ${total - failed} of ${total} products. ${failed} could not be updated, see below.`;
+/** A button stays focusable while it waits, so keyboard users keep their place. It only looks unavailable. */
+const WAITING = "aria-disabled:pointer-events-none aria-disabled:opacity-50";
+
+/** Moves focus to a product's title when the button that has it is about to go away. */
+function keepFocusOnCard(id: string) {
+  const title = document.getElementById(`saved-title-${id}`);
+  if (title?.closest("li")?.contains(document.activeElement)) title.focus();
+}
+
+/** The latest prices, or null when the product has none yet. */
+function latestMarket(id: string, signal?: AbortSignal) {
+  return api.market(id, signal).catch((cause: unknown) => {
+    if (cause instanceof ApiFailure && cause.code === "analysis_not_found") return null;
+    throw cause;
+  });
 }
 
 export function SavedView() {
@@ -48,11 +56,14 @@ export function SavedView() {
   const [picked, setPicked] = useState<string[]>([]);
   const [removed, setRemoved] = useState<SavedProduct | null>(null);
   const [restored, setRestored] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   const statesRef = useRef(states);
   const controller = useRef<AbortController | null>(null);
   const requested = useRef(new Set<string>());
   const undoButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const compareHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     statesRef.current = states;
@@ -74,10 +85,7 @@ export function SavedView() {
     setStates((current) => ({ ...current, [id]: LOADING }));
     try {
       const product = await api.product(id, signal);
-      const market = await api.market(id, signal).catch((cause: unknown) => {
-        if (cause instanceof ApiFailure && cause.code === "analysis_not_found") return null;
-        throw cause;
-      });
+      const market = await latestMarket(id, signal);
       if (signal?.aborted) return;
       setStates((current) => ({ ...current, [id]: { status: "ready", product, market } }));
     } catch (cause) {
@@ -111,22 +119,31 @@ export function SavedView() {
     setRestored(null);
   }, [restored, items]);
 
-  /** Asks the marketplaces again, in the currency the product was saved in. True when it worked. */
-  const updateOne = useCallback(async (item: SavedProduct): Promise<boolean> => {
+  /**
+   * Asks the marketplaces again, in the currency the product was saved in and for the size and condition
+   * its prices were limited to. True when it worked.
+   */
+  const updateOne = useCallback(async (item: SavedProduct, quiet = false): Promise<boolean> => {
+    const signal = controller.current?.signal;
     setUpdating(item.id);
     setUpdateErrors(({ [item.id]: _, ...others }) => others);
     try {
-      const known = statesRef.current[item.id];
-      const product = known?.status === "ready" ? known.product : await api.product(item.id);
+      // Read fresh, so a correction or a new limit set on the product page since this page loaded is kept.
+      const [product, latest] = await Promise.all([api.product(item.id, signal), latestMarket(item.id, signal)]);
       const market = await api.analyze({
         product_id: item.id,
         product: product.identification.product,
         currency: item.currency,
+        ...limitsOf(latest),
       });
+      if (signal?.aborted) return false;
       setStates((current) => ({ ...current, [item.id]: { status: "ready", product, market } }));
+      if (!quiet) setAnnouncement(`Prices updated for ${productTitle(product.identification.product)}.`);
       return true;
     } catch (cause) {
+      if (signal?.aborted) return false;
       if (cause instanceof ApiFailure && cause.code === "product_not_found") {
+        keepFocusOnCard(item.id);
         setStates((current) => ({ ...current, [item.id]: { status: "missing" } }));
       } else {
         setUpdateErrors((current) => ({ ...current, [item.id]: messageOf(cause) }));
@@ -142,17 +159,18 @@ export function SavedView() {
   const running = progress !== null && progress.done < progress.total;
   const anyLoading = rows.some((row) => row.state.status === "loading");
   const updatable = sorted.filter((row) => row.state.status === "ready" || row.state.status === "error");
+  const cannotUpdateAll = running || updating !== null || anyLoading || updatable.length === 0;
 
   async function updateAll() {
-    // One after another: the marketplaces limit how often we may ask. A failure moves on to the next.
     const queue = updatable.map((row) => row.item);
-    let failed = 0;
-    setProgress({ total: queue.length, done: 0, failed: 0 });
-    for (const [index, item] of queue.entries()) {
-      if (controller.current?.signal.aborted) return;
-      if (!(await updateOne(item))) failed += 1;
-      setProgress({ total: queue.length, done: index + 1, failed });
-    }
+    setAnnouncement(`Updating prices for ${queue.length === 1 ? "1 product" : `${queue.length} products`}.`);
+    const result = await runInOrder(
+      queue,
+      (item) => updateOne(item, true),
+      setProgress,
+      () => controller.current?.signal.aborted ?? false,
+    );
+    if (result.done === result.total) setAnnouncement(progressText(result));
   }
 
   function removeItem(item: SavedProduct) {
@@ -166,6 +184,18 @@ export function SavedView() {
     save(removed);
     setRemoved(null);
     setRestored(removed.id);
+    setAnnouncement(`Restored ${removed.title}.`);
+  }
+
+  function closeNotice() {
+    setRemoved(null);
+    // The Close button goes away with the message.
+    heading.current?.focus();
+  }
+
+  function clearComparison() {
+    setPicked([]);
+    compareHeading.current?.focus();
   }
 
   const compared = picked
@@ -176,11 +206,17 @@ export function SavedView() {
   return (
     <div className="grid grid-cols-1 gap-8">
       <header>
-        <h1 className="text-4xl">Saved products</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-4xl outline-none">
+          Saved products
+        </h1>
         <p className="mt-3 max-w-prose text-lg text-muted">
           Track prices and compare products saved in this browser.
         </p>
       </header>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
 
       {!hydrated ? (
         <p role="status">Loading saved products</p>
@@ -192,10 +228,10 @@ export function SavedView() {
               action={
                 <div className="flex gap-2">
                   <Button ref={undoButton} variant="secondary" onClick={undo}>
-                    Undo
+                    Undo<span className="sr-only"> removing {removed.title}</span>
                   </Button>
-                  <Button variant="quiet" onClick={() => setRemoved(null)}>
-                    Close
+                  <Button variant="quiet" onClick={closeNotice}>
+                    Close<span className="sr-only"> this message</span>
                   </Button>
                 </div>
               }
@@ -218,13 +254,16 @@ export function SavedView() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <Button
-                    onClick={() => void updateAll()}
-                    disabled={running || updating !== null || anyLoading || updatable.length === 0}
+                    aria-disabled={cannotUpdateAll}
+                    onClick={() => {
+                      if (!cannotUpdateAll) void updateAll();
+                    }}
+                    className={WAITING}
                   >
                     <RefreshCw size={18} aria-hidden />
                     Update all prices
                   </Button>
-                  <p role="status" className="mt-2 text-sm empty:hidden">
+                  <p className="mt-2 text-sm empty:hidden">
                     {progressText(progress)}
                   </p>
                 </div>
@@ -249,9 +288,11 @@ export function SavedView() {
 
               <section aria-labelledby="compare" className="rounded-md bg-surface p-5 sm:p-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-4">
-                  <h2 id="compare">Compare</h2>
+                  <h2 id="compare" ref={compareHeading} tabIndex={-1} className="outline-none">
+                    Compare
+                  </h2>
                   {picked.length > 0 && (
-                    <Button variant="quiet" onClick={() => setPicked([])}>
+                    <Button variant="quiet" onClick={clearComparison}>
                       Clear comparison
                     </Button>
                   )}
@@ -274,7 +315,10 @@ export function SavedView() {
                 )}
               </section>
 
-              <ul aria-label="Saved products" className="grid grid-cols-1 gap-4">
+              <h2 id="saved-list" className="sr-only">
+                Your saved products
+              </h2>
+              <ul aria-labelledby="saved-list" className="grid grid-cols-1 gap-4">
                 {sorted.map((row) => (
                   <SavedCard
                     key={row.item.id}
@@ -285,9 +329,16 @@ export function SavedView() {
                     compared={picked.includes(row.item.id)}
                     compareFull={picked.length >= MAX_COMPARE}
                     onUpdate={() => void updateOne(row.item)}
-                    onRetry={() => void load(row.item.id)}
+                    onRetry={() => {
+                      keepFocusOnCard(row.item.id);
+                      void load(row.item.id);
+                    }}
                     onRemove={() => removeItem(row.item)}
-                    onCompare={() => setPicked((current) => toggleCompare(current, row.item.id))}
+                    onCompare={() => {
+                      // A missing product's box goes away once it is unticked.
+                      if (row.state.status === "missing") keepFocusOnCard(row.item.id);
+                      setPicked((current) => toggleCompare(current, row.item.id));
+                    }}
                   />
                 ))}
               </ul>
