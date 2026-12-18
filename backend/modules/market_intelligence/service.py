@@ -262,6 +262,8 @@ class MarketService:
             price_history=statistics.price_history(sold_used),
             sources=sorted({item.source for item in comparables}),
             analysis_timestamp=now,
+            size=wanted_size,
+            condition=wanted_condition,
             data_quality=DataQuality(
                 sample_size=used,
                 exact_matches=sum(1 for i in comparables if i.product_match == "exact"),

@@ -66,6 +66,7 @@ def test_new_analysis_replaces_the_old_listings(client):
     stored = client.get(f"/api/v1/market/{identification['product_id']}").json()["analysis"]
     assert len(second["comparables"]) < len(first["comparables"])
     assert stored == second
+    assert (first["size"], stored["size"], stored["condition"]) == (None, "42", None)
 
 
 def test_product_and_photo_are_kept(client, tmp_path):
@@ -99,6 +100,40 @@ def test_correction_is_saved_and_the_original_kept(client):
     assert (saved["identification_status"], saved["confidence"]) == ("identified", None)
     row = client.app.state.orchestrator.database.get_product(product_id)
     assert row.original_identification["product"]["model"] == "Sample Runner 90"
+
+
+def add_photos(client, product_id, count=1, size=WIDE):
+    files = [("image", ("label.png", image_bytes(size), "image/png"))] * count
+    return client.post("/api/v1/identify", files=files, data={"product_id": product_id})
+
+
+def test_photo_of_the_label_settles_an_uncertain_scan(client):
+    uncertain = identify(client, TALL).json()["identification"]
+    product_id = uncertain["product_id"]
+    analyze(client, uncertain)
+    settled = add_photos(client, product_id).json()["identification"]
+    assert (settled["product_id"], settled["identification_status"]) == (product_id, "identified")
+    assert settled["evidence"]
+    product = client.get(f"/api/v1/products/{product_id}").json()
+    assert (product["identification"], product["photo_count"]) == (settled, 2)
+    # The old prices may have been for another item.
+    assert client.get(f"/api/v1/market/{product_id}").json()["error"]["code"] == "analysis_not_found"
+
+
+def test_photo_limit_counts_earlier_photos(client):
+    product_id = identify(client).json()["identification"]["product_id"]
+    assert add_photos(client, product_id, 3).json()["error"]["code"] == "too_many_photos"
+    assert add_photos(client, product_id, 2).status_code == 200
+    assert add_photos(client, product_id).json()["error"]["code"] == "too_many_photos"
+    assert add_photos(client, "nope").status_code == 404
+
+
+def test_failed_second_scan_keeps_the_first(client):
+    product_id = identify(client).json()["identification"]["product_id"]
+    before = client.get(f"/api/v1/products/{product_id}").json()
+    files = {"image": ("label.png", b"broken", "image/png")}
+    assert client.post("/api/v1/identify", files=files, data={"product_id": product_id}).status_code == 415
+    assert client.get(f"/api/v1/products/{product_id}").json() == before
 
 
 def test_search_by_text_photo_and_filters(client):

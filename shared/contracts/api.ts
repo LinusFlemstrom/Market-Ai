@@ -10,7 +10,11 @@ export interface ProviderStatus {
   detail: string | null;
 }
 
-/** POST /api/v1/identify (multipart/form-data, field `image`) */
+/**
+ * POST /api/v1/identify (multipart/form-data). Send the field `image` one to three times: the item first,
+ * then close-ups such as the label. With `product_id`, the photos are added to that earlier scan and the
+ * item is identified again from all of them.
+ */
 export interface IdentifyResponse {
   identification: ProductIdentification;
 }
@@ -21,7 +25,7 @@ export interface AnalyzeMarketRequest {
   product: ProductDetails;
   currency: string;
   size?: string | null;
-  condition?: string | null;
+  condition?: "new" | "used" | null;
 }
 
 /** POST /api/v1/market/analyze and GET /api/v1/market/{product_id} */
@@ -49,7 +53,10 @@ export interface SearchResponse {
 /** GET /api/v1/products/{id} */
 export interface ProductResponse {
   identification: ProductIdentification;
+  /** The first photo. */
   image_url: string | null;
+  /** Up to three photos can be used for one product. */
+  photo_count: number;
   created_at: string;
 }
 

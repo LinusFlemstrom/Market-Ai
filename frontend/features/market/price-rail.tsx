@@ -1,7 +1,7 @@
 import type { MarketAnalysis } from "@contracts/market";
 import { cn } from "@/lib/cn";
 import { money, sourceName } from "@/lib/format";
-import { layoutRail, positionOn, type RailMark } from "@/lib/rail";
+import { layoutRail, positionOn, priceTicks, type RailMark } from "@/lib/rail";
 
 const STEP = 15;
 
@@ -59,12 +59,13 @@ function Median({ left, label, above }: { left: number; label: string; above: bo
 }
 
 /** Every listing on one price scale: asking prices above the rail, completed sales below it. */
-export function PriceRail({ analysis }: { analysis: MarketAnalysis }) {
-  const rail = layoutRail(analysis);
+export function PriceRail({ analysis, price }: { analysis: MarketAnalysis; price: number | null }) {
+  const rail = layoutRail(analysis, { include: price });
   if (!rail) return null;
   const { currency, market_summary: summary } = analysis;
   const height = (marks: RailMark[]) => Math.max(...marks.map((mark) => mark.level), 1) * STEP + 64;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((share) => rail.min + (rail.max - rail.min) * share);
+  const ticks = priceTicks(rail.min, rail.max, 4);
+  const own = price === null ? null : positionOn(rail, price);
 
   return (
     <figure>
@@ -82,7 +83,22 @@ export function PriceRail({ analysis }: { analysis: MarketAnalysis }) {
           Hollow: similar item
         </span>
       </figcaption>
-      <div className="mx-2">
+      <div className="relative mx-2">
+        {own !== null && own >= 0 && own <= 100 && (
+          <>
+            <p
+              className={cn("w-fit text-sm font-semibold whitespace-nowrap", own > 60 && "-translate-x-full")}
+              style={{ marginLeft: `${own}%` }}
+            >
+              Your price {money(price, currency)}
+            </p>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-6 bottom-8 w-0.5 -translate-x-1/2 bg-ink"
+              style={{ left: `${own}%` }}
+            />
+          </>
+        )}
         <div className="relative" style={{ height: height(rail.active) }}>
           {summary.median_listing !== null && rail.active.length > 0 && (
             <Median
@@ -105,9 +121,13 @@ export function PriceRail({ analysis }: { analysis: MarketAnalysis }) {
           {rail.sold.length === 0 && <p className="pt-4 text-sm text-muted">No completed sales found.</p>}
           <Marks marks={rail.sold} currency={currency} above={false} />
         </div>
-        <div aria-hidden className="tabular flex justify-between border-t border-line pt-2 text-sm text-muted">
-          {ticks.map((tick, index) => (
-            <span key={tick} className={cn(index % 2 === 1 && "max-sm:hidden")}>
+        <div aria-hidden className="tabular relative h-8 border-t border-line text-sm text-muted">
+          {ticks.map((tick) => (
+            <span
+              key={tick}
+              className="absolute top-2 -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${Math.min(Math.max(positionOn(rail, tick), 5), 95)}%` }}
+            >
               {money(tick, currency)}
             </span>
           ))}

@@ -30,6 +30,7 @@ const identification = z.object({
   }),
   identification_candidates: z.array(z.object({ name: z.string(), brand: text, confidence: z.number() })),
   search_terms: z.array(z.string()),
+  evidence: z.array(z.string()),
 }) satisfies z.ZodType<ProductIdentification>;
 
 const listing = z.object({
@@ -82,6 +83,8 @@ const analysis = z.object({
   ),
   sources: z.array(z.string()),
   analysis_timestamp: z.string(),
+  size: text,
+  condition: z.enum(["new", "used"]).nullable(),
   data_quality: z.object({
     sample_size: z.number(),
     exact_matches: z.number(),
@@ -113,6 +116,7 @@ export const searchResponse = z.object({
 export const productResponse = z.object({
   identification,
   image_url: text,
+  photo_count: z.number(),
   created_at: z.string(),
 }) satisfies z.ZodType<ProductResponse>;
 
