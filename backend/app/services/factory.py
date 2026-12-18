@@ -3,6 +3,7 @@
 from app.core.config import Settings
 from app.schemas.contracts import ProviderStatus
 from modules.market_intelligence.adapters.ebay import EbayAdapter
+from modules.market_intelligence.adapters.soldgraph import SoldgraphAdapter
 from modules.market_intelligence.adapters.tradera import TraderaAdapter
 from modules.market_intelligence.currency import CurrencyConverter
 from modules.market_intelligence.service import MarketService
@@ -46,6 +47,17 @@ def build_market(settings: Settings) -> MarketService:
         )
     else:
         missing.append("ebay")
+    if settings.soldgraph_key:
+        adapters.append(
+            SoldgraphAdapter(
+                settings.soldgraph_key,
+                settings.soldgraph_ebay_country,
+                settings.soldgraph_vinted_country,
+                timeout,
+            )
+        )
+    else:
+        missing.append("soldgraph")
     return MarketService(
         adapters,
         [
