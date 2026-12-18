@@ -54,11 +54,11 @@ export const api = {
   health: (signal?: AbortSignal) => call(schemas.healthResponse, "/health", { signal }),
 
   /** One to three photos. With `productId` they are added to that earlier scan. */
-  identify(photos: Blob[], productId?: string) {
+  identify(photos: Blob[], productId?: string, signal?: AbortSignal) {
     const form = new FormData();
     for (const photo of photos) form.append("image", photo, "photo");
     if (productId) form.append("product_id", productId);
-    return call(schemas.identifyResponse, "/identify", { method: "POST", body: form });
+    return call(schemas.identifyResponse, "/identify", { method: "POST", body: form, signal });
   },
 
   product: (id: string, signal?: AbortSignal) =>
