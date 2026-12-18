@@ -24,7 +24,13 @@ export function monthName(month: string): string {
   return new Date(`${month}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "short" });
 }
 
-const SOURCES: Record<string, string> = { tradera: "Tradera", ebay: "eBay", synthetic: "Synthetic test data" };
+const SOURCES: Record<string, string> = {
+  tradera: "Tradera",
+  ebay: "eBay",
+  vinted: "Vinted",
+  soldgraph: "Soldgraph",
+  synthetic: "Synthetic test data",
+};
 
 export function sourceName(source: string): string {
   return SOURCES[source] ?? source;
