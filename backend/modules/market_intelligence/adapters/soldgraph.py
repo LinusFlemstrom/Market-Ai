@@ -1,10 +1,11 @@
-"""Soldgraph API: eBay completed sales and Vinted listings for sale, with one key.
+"""Soldgraph API: Vinted listings for sale and, if a country is chosen, eBay completed sales.
 
 Soldgraph (https://soldgraph.com) collects result pages from the marketplaces. It is a third party, not
 affiliated with eBay or Vinted. Every finished search costs one request from the account's allowance
 (100 a month on the free plan), so each question is one search and the adapter never fetches a second page.
 
-- Completed sales come from one eBay country site; eBay has no Swedish site. A sale that closed on an
+- Completed sales come from one eBay country site. eBay has no Swedish site, so without a country there are
+  no sales: prices from abroad say little about what an item sells for in Sweden. A sale that closed on an
   accepted Best Offer is left out: eBay hides the amount, and the row shows the asking price instead.
 - Listings for sale come from one Vinted site. The price is the seller's asking price, before Vinted's
   buyer protection fee and shipping. Vinted keeps the brand out of many titles, so it is put in front.
@@ -62,7 +63,6 @@ def _vinted_size(size: object) -> str | None:
 
 class SoldgraphAdapter:
     name = "soldgraph"
-    has_sold_data = True
 
     def __init__(
         self,
@@ -79,6 +79,7 @@ class SoldgraphAdapter:
             headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
         )
         self._ebay_country = ebay_country.lower()
+        self.has_sold_data = bool(self._ebay_country)
         self._vinted_country = vinted_country.lower()
         self.cache_scope = f"{self._ebay_country}:{self._vinted_country}"
         self._patience = patience
@@ -142,6 +143,8 @@ class SoldgraphAdapter:
         return ListingPage(listings, complete=result.get("next_page") is None)
 
     def search_sold(self, query: str, days: int) -> ListingPage:
+        if not self.has_sold_data:
+            return ListingPage(complete=False)
         result = self._search("ebay/sold", {"q": query, "country": self._ebay_country, "count": 200})
         now = datetime.now(UTC)
         oldest = now - timedelta(days=days)

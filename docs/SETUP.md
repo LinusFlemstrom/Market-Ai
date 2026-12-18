@@ -14,7 +14,11 @@ Installation and start commands are in [START-HERE.md](../START-HERE.md). Use a 
 | --- | --- | --- |
 | Anthropic | Recognises the item in a photo | `VISION_API_KEY` |
 | Tradera | Items for sale and completed sales | `TRADERA_APP_ID`, `TRADERA_APP_KEY` |
+| Soldgraph | Items for sale on Vinted's Swedish site | `SOLDGRAPH_KEY` |
 | eBay | Items for sale | `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` |
+
+Prices are Swedish by default: sales come from Tradera. eBay has no Swedish site, so its sales are only added
+if you choose a country with `SOLDGRAPH_EBAY_COUNTRY`.
 
 Never commit or send `.env`.
 
