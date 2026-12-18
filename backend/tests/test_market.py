@@ -11,6 +11,10 @@ from modules.market_intelligence.service import MarketService, build_queries, sp
 from tests.helpers import NOW, RUNNER, FakeMarketplace, FixedRates, comparable, raw
 
 JORDAN = ProductDetails(brand="Nike", model="Air Jordan 1 Retro High OG", color="Chicago")
+AIR_MAX = ProductDetails(brand="Nike", model="Air Max 90", category="sneakers")
+KIDS_AIR_MAX = AIR_MAX.model_copy(update={"gender": "kids"})
+BLAZER = ProductDetails(brand="Nike", model="Blazer Mid 77", category="sneakers")
+PARKA = ProductDetails(brand="Fjällräven", model="Greenland", category="winter jacket")
 
 
 def analyze(*marketplaces, product=RUNNER, currency="SEK", **options):
@@ -42,6 +46,50 @@ def analyze(*marketplaces, product=RUNNER, currency="SEK", **options):
 )
 def test_match_quality(product, title, expected):
     assert match_listing(product, title) == expected
+
+
+@pytest.mark.parametrize(
+    ("product", "title", "size", "expected"),
+    [
+        (AIR_MAX, "Nike Air Max 90", "42", "exact"),
+        (AIR_MAX, "Nike Air Max 90", "35.5", "exact"),
+        (AIR_MAX, "Nike Air Max 90 vita sneakers", "25", "unknown"),
+        (AIR_MAX, "Nike Air Max 90", "EU 34", "unknown"),
+        (AIR_MAX, "Nike Air Max 90 kids", "36", "approximate"),
+        (KIDS_AIR_MAX, "Nike Air Max 90", "28", "exact"),
+        (KIDS_AIR_MAX, "Nike Air Max 90 barnskor", None, "exact"),
+        (KIDS_AIR_MAX, "Nike Air Max 90", "42", "approximate"),
+        (PARKA, "Fjällräven Greenland vinterjacka", "122", "unknown"),
+        (PARKA, "Fjällräven Greenland vinterjacka", "50", "exact"),
+        (JORDAN, "Nike Air Jordan 1 Retro High OG Chicago", "30", "exact"),
+    ],
+)
+def test_childrens_sizes_are_kept_apart(product, title, size, expected):
+    assert match_listing(product, title, size=size) == expected
+
+
+@pytest.mark.parametrize(
+    ("product", "title", "expected"),
+    [
+        (AIR_MAX, "Nike Air Max 90 t shirt medium herr", "unknown"),
+        (AIR_MAX, "Nike Air Max 90 T-shirt", "unknown"),
+        (AIR_MAX, "Nike Air Max 90 träningsbyxor", "unknown"),
+        (AIR_MAX, "Nike Air Max 90 skor med dust bag", "exact"),
+        (AIR_MAX, "Nike Air Max 90 med dust bag", "exact"),
+        (BLAZER, "Nike Blazer Mid 77 Vintage", "exact"),
+        (PARKA, "Fjällräven Greenland dunjacka", "exact"),
+        (PARKA, "Fjällräven Greenland ryggsäck", "unknown"),
+        (ProductDetails(brand="Nike", model="Air Max 90"), "Nike Air Max 90 t shirt", "exact"),
+    ],
+)
+def test_other_kinds_of_items_are_not_compared(product, title, expected):
+    assert match_listing(product, title) == expected
+
+
+def test_a_childrens_size_is_compared_with_childrens_items():
+    shop = FakeMarketplace(active=[raw(price=300.0, size="28"), raw(price=1200.0, size="42")])
+    assert [item.price for item in analyze(shop).analysis.comparables] == [1200]
+    assert [item.price for item in analyze(shop, size="28").analysis.comparables] == [300]
 
 
 @pytest.mark.parametrize(

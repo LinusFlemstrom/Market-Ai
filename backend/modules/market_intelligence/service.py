@@ -25,6 +25,7 @@ from modules.market_intelligence.adapters.base import (
     RawListing,
 )
 from modules.market_intelligence.currency import CurrencyConverter
+from modules.market_intelligence.item_type import is_child_size, item_types
 from modules.market_intelligence.matching import match_listing
 from modules.market_intelligence.normalize import condition_group, normalize_size, tokens
 
@@ -197,11 +198,12 @@ class MarketService:
         providers.update({status.name: status for status in sold_status if status.state != "ok"})
 
         wanted_size, wanted_condition = normalize_size(size), condition_group(condition)
+        for_child = is_child_size(size, item_types(product.category))
 
         def match_pages(pages: dict[str, ListingPage]) -> Matched:
             matched: Matched = []
             for item in _without_duplicates([i for page in pages.values() for i in page.listings]):
-                quality = match_listing(product, item.title, search_terms)
+                quality = match_listing(product, item.title, search_terms, item.size, for_child)
                 if quality == "unknown" or item.price <= 0:
                     continue
                 if wanted_size and item.size and normalize_size(item.size) != wanted_size:
