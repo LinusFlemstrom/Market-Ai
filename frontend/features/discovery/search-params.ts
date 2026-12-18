@@ -70,14 +70,20 @@ export interface PriceErrors {
   maxPrice: string | null;
 }
 
+/** Null when the field is empty, NaN when it is not a price. "kr" alone is not a price. */
+function priceValue(text: string): number | null {
+  if (text.trim() === "") return null;
+  if (!/\d/.test(text)) return Number.NaN;
+  return parseAmount(text) ?? Number.NaN;
+}
+
 /** An empty price means "not set". Returns an error for each field that cannot be used. */
 export function checkPrices(minPrice: string, maxPrice: string): PriceErrors {
-  const read = (text: string) => (text.trim() === "" ? null : parseAmount(text));
-  const min = read(minPrice);
-  const max = read(maxPrice);
+  const min = priceValue(minPrice);
+  const max = priceValue(maxPrice);
   const errors: PriceErrors = {
-    minPrice: minPrice.trim() !== "" && min === null ? "Write a number, such as 500." : null,
-    maxPrice: maxPrice.trim() !== "" && max === null ? "Write a number, such as 1500." : null,
+    minPrice: Number.isNaN(min) ? "Write a number, such as 500." : null,
+    maxPrice: Number.isNaN(max) ? "Write a number, such as 1500." : null,
   };
   if (min !== null && max !== null && min > max) {
     errors.minPrice = "The lowest price is above the highest.";
@@ -91,9 +97,22 @@ export function priceErrorsFound(errors: PriceErrors): boolean {
 
 /** Turns a typed price into what the server reads: "1 200 kr" becomes "1200". Empty stays empty. */
 export function cleanPrice(text: string): string {
-  if (text.trim() === "") return "";
-  const value = parseAmount(text);
-  return value === null ? "" : String(value);
+  const value = priceValue(text);
+  return value === null || Number.isNaN(value) ? "" : String(value);
+}
+
+/** A photo and the address of the search it was sent with. */
+export interface SentPhoto<T> {
+  key: string;
+  photo: T;
+}
+
+/**
+ * The photo to send for the address now shown. A photo belongs to the search it was sent with, so
+ * it is never sent with other words, for example after Back or before a new address has arrived.
+ */
+export function photoFor<T>(sent: SentPhoto<T> | null, key: string): T | null {
+  return sent !== null && sent.key === key ? sent.photo : null;
 }
 
 /** Best match keeps the server's order. The sort is stable, so equal prices keep that order too. */

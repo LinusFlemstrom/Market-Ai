@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SearchResponse } from "@contracts/api";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,14 @@ import {
   cleanPrice,
   EMPTY_FILTERS,
   hasFilters,
+  photoFor,
   priceErrorsFound,
   readParams,
   SORT_LABELS,
   sortListings,
   writeParams,
   type DiscoverFilters,
+  type SentPhoto,
   type SortOrder,
 } from "./search-params";
 import { ListingCard, PhotoResult, ProviderNotice } from "./search-results";
@@ -30,48 +32,73 @@ type Result =
   | { status: "idle" }
   | { status: "loading"; withPhoto: boolean }
   | { status: "error"; message: string }
-  | { status: "done"; data: SearchResponse };
+  | { status: "done"; data: SearchResponse; photo: File | null };
 
 const NO_PRICE_ERRORS = { minPrice: null, maxPrice: null };
 
+/** Only items for sale belong on this page, so completed sales are never mixed in. */
+function forSale(data: SearchResponse) {
+  return data.listings.filter((listing) => listing.listing_type === "active");
+}
+
+/** What screen readers hear when the results change. */
+function announcement(result: Result): string {
+  if (result.status === "loading") return loadingText(result.withPhoto);
+  if (result.status !== "done") return "";
+  const count = forSale(result.data).length;
+  if (count === 0) return "Nothing for sale matched.";
+  return `${count} ${count === 1 ? "item" : "items"} for sale.`;
+}
+
+function loadingText(withPhoto: boolean): string {
+  return withPhoto ? "Looking at the photo and searching the marketplaces" : "Searching the marketplaces";
+}
+
 export function DiscoverView() {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [currency] = useCurrency();
 
-  const { filters: applied, sort } = readParams(searchParams);
+  const { filters: applied, sort: addressSort } = readParams(searchParams);
   const key = writeParams(applied);
 
   const [draft, setDraft] = useState<DiscoverFilters>(applied);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [sentPhoto, setSentPhoto] = useState<File | null>(null);
+  const [sent, setSent] = useState<SentPhoto<File> | null>(null);
+  // Kept here as well, so the list re-sorts at once while the address catches up.
+  const [sort, setSort] = useState<SortOrder>(addressSort);
   const [run, setRun] = useState(0);
   const [touched, setTouched] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<Result>({ status: "idle" });
-  // The address this page pushed itself. Any other change came from back, forward or a link.
+  // The address this page asked for and is waiting for. Any other change came from back, forward or a link.
   const pushed = useRef<string | null>(null);
   const queryInput = useRef<HTMLInputElement>(null);
   const minInput = useRef<HTMLInputElement>(null);
   const maxInput = useRef<HTMLInputElement>(null);
+  const resultsRegion = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setDraft(readParams(new URLSearchParams(key)).filters);
     if (pushed.current !== key) {
       // The photo belonged to another search, so it must not be sent with these words.
       setPhoto(null);
-      setSentPhoto(null);
+      setSent(null);
       setTouched(false);
     }
     pushed.current = null;
   }, [key]);
 
+  useEffect(() => setSort(addressSort), [addressSort]);
+
+  const sentPhoto = photoFor(sent, key);
   const appliedErrors = checkPrices(applied.minPrice, applied.maxPrice);
   const blocked = priceErrorsFound(appliedErrors);
   const ready = canSearch(applied, sentPhoto !== null) && !blocked;
 
   useEffect(() => {
+    // Next.js updates the address after a short wait. Until it has, the words here are the old ones.
+    if (pushed.current !== null && pushed.current !== key) return;
     if (!ready) {
       setResult({ status: "idle" });
       return;
@@ -92,7 +119,7 @@ export function DiscoverView() {
       )
       .then(
         (data) => {
-          if (!controller.signal.aborted) setResult({ status: "done", data });
+          if (!controller.signal.aborted) setResult({ status: "done", data, photo: sentPhoto });
         },
         (cause: unknown) => {
           if (!controller.signal.aborted) setResult({ status: "error", message: messageOf(cause) });
@@ -107,14 +134,15 @@ export function DiscoverView() {
     // "1 200 kr" goes into the address as "1200", so a shared link reads the same everywhere.
     const next = { ...filters, minPrice: cleanPrice(filters.minPrice), maxPrice: cleanPrice(filters.maxPrice) };
     const nextKey = writeParams(next);
-    setSentPhoto(nextPhoto);
+    setSent(nextPhoto ? { key: nextKey, photo: nextPhoto } : null);
     if (nextKey === key) {
       setRun((count) => count + 1);
       return;
     }
     pushed.current = nextKey;
+    if (canSearch(next, nextPhoto !== null)) setResult({ status: "loading", withPhoto: nextPhoto !== null });
     const query = writeParams(next, sort);
-    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    window.history.pushState(null, "", query ? `${pathname}?${query}` : pathname);
   }
 
   function submit(event: FormEvent) {
@@ -143,8 +171,19 @@ export function DiscoverView() {
   }
 
   function changeSort(next: SortOrder) {
-    const query = writeParams(applied, next);
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    setSort(next);
+    // Read the address itself: a new search may have changed it a moment ago.
+    const params = new URLSearchParams(window.location.search);
+    if (next === "match") params.delete("sort");
+    else params.set("sort", next);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
+  }
+
+  function retry() {
+    setRun((count) => count + 1);
+    // The Try again button goes away, so keyboard focus moves to the results instead of the page top.
+    resultsRegion.current?.focus();
   }
 
   const set = (field: keyof DiscoverFilters) => (event: { target: { value: string } }) =>
@@ -155,11 +194,16 @@ export function DiscoverView() {
       <header>
         <h1 className="text-4xl">Discover</h1>
         <p className="mt-3 max-w-prose text-lg text-muted">
-          Find what is for sale now, by words, by photo or both.
+          Search current listings by name, photo or both.
         </p>
       </header>
 
-      <form role="search" onSubmit={submit} noValidate className="grid grid-cols-1 gap-5 rounded-md bg-surface p-5 sm:p-6">
+      <form
+        role="search"
+        onSubmit={submit}
+        noValidate
+        className="grid grid-cols-1 gap-5 rounded-md bg-surface p-5 sm:p-6 lg:grid-cols-2"
+      >
         <div>
           <label htmlFor="discover-query" className="mb-1 block text-sm font-medium">
             What are you looking for?
@@ -179,10 +223,16 @@ export function DiscoverView() {
 
         <PhotoPicker photo={photo} onChange={setPhoto} />
 
-        <fieldset>
+        <fieldset className="lg:col-span-2">
           <legend className="mb-2 font-semibold">Filters</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            <Field label="Brand" value={draft.brand} onChange={set("brand")} maxLength={100} placeholder="Acne Studios" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <Field
+              label="Brand"
+              value={draft.brand}
+              onChange={set("brand")}
+              maxLength={100}
+              placeholder="Acne Studios"
+            />
             <Field
               label="Type of item"
               value={draft.category}
@@ -190,7 +240,7 @@ export function DiscoverView() {
               maxLength={100}
               placeholder="Jacket"
             />
-            <Field label="Size" value={draft.size} onChange={set("size")} maxLength={100} placeholder="M or 42" />
+            <Field label="Size" className="max-sm:col-span-2" value={draft.size} onChange={set("size")} maxLength={100} placeholder="M or 42" />
             <Field
               ref={minInput}
               label="Lowest price"
@@ -213,13 +263,13 @@ export function DiscoverView() {
         </fieldset>
 
         {formError && (
-          <p id="discover-form-error" role="alert" className="text-danger">
+          <p id="discover-form-error" role="alert" className="text-danger lg:col-span-2">
             {formError}
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={result.status === "loading"}>
+        <div className="flex flex-wrap gap-2 lg:col-span-2">
+          <Button type="submit">
             <Search size={18} aria-hidden />
             Search
           </Button>
@@ -229,13 +279,13 @@ export function DiscoverView() {
         </div>
       </form>
 
-      <Results
-        result={result}
-        blocked={blocked}
-        sort={sort}
-        onSort={changeSort}
-        onRetry={() => setRun((count) => count + 1)}
-      />
+      <p className="sr-only" aria-live="polite">
+        {announcement(result)}
+      </p>
+
+      <section ref={resultsRegion} tabIndex={-1} aria-label="Search results" className="focus:outline-none">
+        <Results result={result} blocked={blocked} sort={sort} onSort={changeSort} onRetry={retry} />
+      </section>
     </div>
   );
 }
@@ -262,11 +312,7 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
     );
   }
   if (result.status === "loading") {
-    return (
-      <p role="status" className="text-muted">
-        {result.withPhoto ? "Looking at the photo and searching the marketplaces" : "Searching the marketplaces"}
-      </p>
-    );
+    return <p className="text-muted">{loadingText(result.withPhoto)}</p>;
   }
   if (result.status === "error") {
     return (
@@ -276,7 +322,8 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
     );
   }
 
-  const { listings, identification, providers, notices, query } = result.data;
+  const { identification, providers, notices, query } = result.data;
+  const listings = forSale(result.data);
   const sorted = sortListings(listings, sort);
   const answered = providers.some((provider) => provider.state === "ok");
   const hasWords = query.trim() !== "";
@@ -289,7 +336,7 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
         <Notice key={notice} tone="caution" title={notice} />
       ))}
       <ProviderNotice providers={providers} />
-      {identification && <PhotoResult identification={identification} hasWords={hasWords} />}
+      {identification && <PhotoResult identification={identification} hasWords={hasWords} photo={result.photo} />}
 
       {listings.length === 0 ? (
         answered &&
@@ -302,7 +349,7 @@ function Results({ result, blocked, sort, onSort, onRetry }: ResultsProps) {
         <section aria-labelledby="results" className="grid grid-cols-1 gap-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 id="results" role="status">
+              <h2 id="results">
                 {listings.length} {listings.length === 1 ? "item" : "items"} for sale
               </h2>
               <p className="mt-1 flex items-center gap-2 text-sm text-muted">

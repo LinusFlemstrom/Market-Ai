@@ -1,8 +1,9 @@
 "use client";
 
 import { ImageUp, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SearchPhoto } from "@/components/ui/item-photo";
 import { cn } from "@/lib/cn";
 import { checkPhoto, PHOTO_MAX_MB, PHOTO_TYPES } from "./search-params";
 
@@ -15,14 +16,6 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!photo) return setPreview(null);
-    const url = URL.createObjectURL(photo);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
 
   function choose(file: File | undefined) {
     if (!file) return;
@@ -46,14 +39,14 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
           choose(event.dataTransfer.files[0]);
         }}
         className={cn(
-          "flex min-h-24 flex-wrap items-center gap-4 rounded-md border border-dashed border-line bg-surface p-3",
-          dragging && "border-ink",
+          "flex min-h-12 flex-wrap items-center gap-3 rounded-md border border-dashed border-line bg-paper p-2",
+          dragging && "border-brand bg-tint",
           error && "border-danger",
         )}
       >
-        {photo && preview ? (
+        {photo ? (
           <>
-            <img src={preview} alt="The photo you chose" className="size-16 rounded-sm bg-paper object-contain" />
+            <SearchPhoto file={photo} className="size-16" />
             <span className="min-w-0 flex-1 truncate text-sm">{photo.name}</span>
             <Button
               variant="secondary"
@@ -73,8 +66,8 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
               <ImageUp size={18} aria-hidden />
               Choose a photo
             </Button>
-            <span className="text-sm text-muted">
-              or drop one here. JPEG, PNG or WEBP, {PHOTO_MAX_MB} MB at most.
+            <span className="flex-1 basis-40 text-sm text-muted">
+              or drop a JPEG, PNG or WebP here. Up to {PHOTO_MAX_MB} MB.
             </span>
           </>
         )}
