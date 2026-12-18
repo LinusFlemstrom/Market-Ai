@@ -1,0 +1,48 @@
+{
+  "sales": [
+    {
+      "listing_id": "synthetic-sold-15",
+      "source": "synthetic",
+      "title": "Testmarke Sample Runner 90 white size 40",
+      "price": 1310,
+      "currency": "SEK",
+      "condition": "used",
+      "size": "40",
+      "listing_type": "sold",
+      "product_match": "unknown",
+      "url": "https://example.com/sold/15",
+      "observed_at": "2026-12-18T09:53:06.031449Z",
+      "sold_at": "2026-12-11T09:53:06.031449Z",
+      "shipping_cost": null,
+      "image_url": null,
+      "original_price": 1310,
+      "original_currency": "SEK"
+    },
+    {
+      "listing_id": "synthetic-sold-14",
+      "source": "synthetic",
+      "title": "Testmarke Sample Runner 90 white size 44",
+      "price": 1280,
+      "currency": "SEK",
+      "condition": "used",
+      "size": "44",
+      "listing_type": "sold",
+      "product_match": "unknown",
+      "url": "https://example.com/sold/14",
+      "observed_at": "2026-12-18T09:53:06.031449Z",
+      "sold_at": "2026-12-04T09:53:06.031449Z",
+      "shipping_cost": null,
+      "image_url": null,
+      "original_price": 1280,
+      "original_currency": "SEK"
+    }
+  ],
+  "providers": [
+    {
+      "name": "synthetic",
+      "state": "ok",
+      "detail": null
+    }
+  ],
+  "notices": []
+}
