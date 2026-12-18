@@ -53,6 +53,16 @@ class Database:
             product = session.get_one(Product, identification.product_id)
             product.identification = identification.model_dump(mode="json")
 
+    def replace_identification(self, identification: ProductIdentification, image_name: str) -> None:
+        """A new answer from the vision model. Prices for the previous answer may be for another item."""
+        product_id = identification.product_id
+        with self.session.begin() as session:
+            product = session.get_one(Product, product_id)
+            product.identification = product.original_identification = identification.model_dump(mode="json")
+            product.image_name = image_name
+            session.execute(delete(MarketAnalysisRow).where(MarketAnalysisRow.product_id == product_id))
+            session.execute(delete(MarketplaceListing).where(MarketplaceListing.product_id == product_id))
+
     def save_analysis(self, response: AnalyzeMarketResponse) -> None:
         payload = response.model_dump(mode="json")
         listings = payload["analysis"].pop("comparables")

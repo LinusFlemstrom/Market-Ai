@@ -1,6 +1,7 @@
 """Turns a vision result into the product identification the rest of TAGR uses."""
 
 import uuid
+from collections.abc import Sequence
 
 from app.schemas.contracts import (
     IdentificationCandidate,
@@ -14,6 +15,7 @@ IDENTIFIED_FROM = 0.8
 AMBIGUOUS_FROM = 0.35
 MAX_CANDIDATES = 5
 MAX_SEARCH_TERMS = 4
+MAX_EVIDENCE = 4
 
 
 def _clean(value: str | None, limit: int = 200) -> str | None:
@@ -21,8 +23,8 @@ def _clean(value: str | None, limit: int = 200) -> str | None:
     return None if text.lower() in {"", "unknown", "null", "none", "n/a"} else text
 
 
-def build_identification(result: VisionResult) -> ProductIdentification:
-    product_id = str(uuid.uuid4())
+def build_identification(result: VisionResult, product_id: str | None = None) -> ProductIdentification:
+    product_id = product_id or str(uuid.uuid4())
     if not result.contains_fashion_item:
         return ProductIdentification(
             product_id=product_id,
@@ -37,6 +39,8 @@ def build_identification(result: VisionResult) -> ProductIdentification:
     confidence = min(max(result.confidence, 0.0), 1.0)
     brand, model, name = _clean(result.brand, 100), _clean(result.model), _clean(result.name)
     terms = [term for term in (_clean(term, 100) for term in result.search_terms) if term]
+
+    evidence = [note for note in (_clean(note) for note in result.evidence) if note]
 
     if confidence >= IDENTIFIED_FROM and brand and model:
         status = "identified"
@@ -79,6 +83,7 @@ def build_identification(result: VisionResult) -> ProductIdentification:
         ),
         identification_candidates=candidates[:MAX_CANDIDATES],
         search_terms=list(dict.fromkeys(terms))[:MAX_SEARCH_TERMS],
+        evidence=[] if status == "unidentified" else evidence[:MAX_EVIDENCE],
     )
 
 
@@ -86,5 +91,5 @@ class RecognitionService:
     def __init__(self, provider: VisionProvider):
         self.provider = provider
 
-    def identify(self, jpeg: bytes) -> ProductIdentification:
-        return build_identification(self.provider.identify(jpeg))
+    def identify(self, photos: Sequence[bytes], product_id: str | None = None) -> ProductIdentification:
+        return build_identification(self.provider.identify(photos), product_id)

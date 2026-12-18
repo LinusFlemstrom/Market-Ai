@@ -44,7 +44,7 @@ export function Scanner() {
     setScanning(true);
     setError(null);
     try {
-      const { identification } = await api.identify(photo.blob);
+      const { identification } = await api.identify([photo.blob]);
       add({
         id: identification.product_id,
         title: productTitle(identification.product),

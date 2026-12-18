@@ -49,6 +49,9 @@ export interface MarketAnalysis {
   price_history: Array<{ date: string; median_sold_price: number; sample_size: number }>;
   sources: string[];
   analysis_timestamp: string;
+  /** The size and condition the analysis was limited to. Null means all. */
+  size: string | null;
+  condition: "new" | "used" | null;
   data_quality: {
     sample_size: number;
     exact_matches: number;

@@ -14,7 +14,7 @@ from app.schemas.contracts import (
     ProductResponse,
     SearchResponse,
 )
-from app.services.orchestrator import Orchestrator
+from app.services.orchestrator import MAX_PHOTOS, Orchestrator
 
 router = APIRouter(prefix="/api/v1")
 
@@ -48,9 +48,13 @@ def health(service: Service, request: Request) -> HealthResponse:
 
 
 @router.post("/identify")
-def identify(service: Service, image: Annotated[UploadFile, File()]) -> IdentifyResponse:
-    data = _read(image, service.settings.max_upload_bytes)
-    return IdentifyResponse(identification=service.identify(data))
+def identify(
+    service: Service,
+    image: Annotated[list[UploadFile], File(min_length=1, max_length=MAX_PHOTOS)],
+    product_id: Annotated[str | None, Form(max_length=36)] = None,
+) -> IdentifyResponse:
+    photos = [_read(upload, service.settings.max_upload_bytes) for upload in image]
+    return IdentifyResponse(identification=service.identify(photos, product_id))
 
 
 @router.post("/market/analyze")

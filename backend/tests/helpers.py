@@ -46,7 +46,7 @@ def vision_result(**changes) -> VisionResult:
         "contains_fashion_item": True, "name": "Testmarke Runner 90", "brand": "Testmarke",
         "category": "sneakers", "model": "Runner 90", "color": "white", "gender": "unisex",
         "material": None, "size": None, "condition": "good", "confidence": 0.95, "candidates": [],
-        "search_terms": ["Testmarke Runner 90"],
+        "search_terms": ["Testmarke Runner 90"], "evidence": ["The tongue label reads Runner 90"],
     }  # fmt: skip
     return VisionResult(**{**fields, **changes})
 
