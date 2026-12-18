@@ -2,9 +2,10 @@ import { ArrowDown, ArrowUp, Minus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { ItemPhoto } from "@/components/ui/item-photo";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { dateTime, money, percent, shortDate } from "@/lib/format";
+import { dateTime, money, percent, productTitle, shortDate } from "@/lib/format";
 import { askingChange, MAX_COMPARE, soldChange, type PriceChange, type Row } from "./saved-logic";
 
 export const LEVELS = { high: "High", moderate: "Moderate", low: "Low", unknown: "Insufficient data" };
@@ -84,29 +85,25 @@ export function SavedCard({
   const ready = state.status === "ready" ? state : null;
   const analysis = ready?.market?.analysis ?? null;
   const image = ready?.product.image_url ?? null;
+  const title = ready ? productTitle(ready.product.identification.product) : item.title;
   const canUpdate = state.status === "ready";
 
   return (
     <li className="grid grid-cols-1 gap-4 rounded-md bg-surface p-4 sm:p-5">
-      <div className="flex gap-4">
-        {image ? (
-          <img
-            src={api.imageUrl(image)}
-            alt=""
-            loading="lazy"
-            className="size-20 shrink-0 rounded-sm bg-paper object-contain"
-          />
+      <div className="flex items-center gap-4">
+        {state.status === "loading" ? (
+          <div className="size-24 shrink-0 animate-pulse rounded-md bg-paper sm:size-32" aria-hidden />
         ) : (
-          <div className="size-20 shrink-0 rounded-sm bg-paper" aria-hidden />
+          <ItemPhoto src={api.imageUrl(image)} alt={`scan of ${title}`} className="size-24 sm:size-32" zoom />
         )}
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold break-words">
             <Link
               id={`saved-title-${item.id}`}
               href={`/product/${encodeURIComponent(item.id)}`}
-              className="underline underline-offset-4 hover:decoration-2"
+              className="underline-offset-4 hover:text-brand hover:underline sm:text-xl"
             >
-              {item.title}
+              {title}
             </Link>
           </h3>
           <p className="text-sm text-muted">
@@ -158,7 +155,7 @@ export function SavedCard({
         {canUpdate && (
           <Button variant="secondary" disabled={busy || locked} onClick={onUpdate}>
             <RefreshCw size={18} aria-hidden />
-            Update prices<span className="sr-only"> for {item.title}</span>
+            Update prices<span className="sr-only"> for {title}</span>
           </Button>
         )}
         {state.status !== "missing" && (
@@ -175,13 +172,13 @@ export function SavedCard({
               onChange={onCompare}
               className="size-4"
             />
-            Compare<span className="sr-only"> {item.title}</span>
+            Compare<span className="sr-only"> {title}</span>
             {!compared && compareFull && <span className="sr-only"> (at most {MAX_COMPARE} at a time)</span>}
           </label>
         )}
         <Button variant="quiet" disabled={busy || locked} onClick={onRemove}>
           <Trash2 size={18} aria-hidden />
-          Remove<span className="sr-only"> {item.title}</span>
+          Remove<span className="sr-only"> {title}</span>
         </Button>
       </div>
     </li>

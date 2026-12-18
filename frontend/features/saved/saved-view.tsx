@@ -178,8 +178,7 @@ export function SavedView() {
       <header>
         <h1 className="text-4xl">Saved products</h1>
         <p className="mt-3 max-w-prose text-lg text-muted">
-          Follow the prices of products you saved, and compare them side by side. They are kept in this browser
-          only.
+          Track prices and compare products saved in this browser.
         </p>
       </header>
 
@@ -225,7 +224,7 @@ export function SavedView() {
                     <RefreshCw size={18} aria-hidden />
                     Update all prices
                   </Button>
-                  <p role="status" className="mt-2 min-h-6 text-sm">
+                  <p role="status" className="mt-2 text-sm empty:hidden">
                     {progressText(progress)}
                   </p>
                 </div>
