@@ -20,6 +20,7 @@ const BASIS = {
 };
 
 const EMPTY_DEAL: DealText = { price: "", wanted: "", feePercent: "10", shipping: "", other: "" };
+const LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -50,6 +51,8 @@ function providerText(provider: ProviderStatus): string {
 
 export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
   const { analysis, providers, notices } = market;
+  // Every marketplace behind the figures is named, as Tradera's licence requires for its prices.
+  const marketplaces = analysis.sources.filter((source) => source !== "synthetic").map(sourceName);
   const { demand, data_quality: quality, market_summary: summary, currency } = analysis;
   const [deal, setDeal] = useState<DealText>(EMPTY_DEAL);
 
@@ -147,8 +150,8 @@ export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
             ...providers.map((provider): [string, string] => [sourceName(provider.name), providerText(provider)]),
           ]}
         />
-        {analysis.sources.includes("tradera") && (
-          <p className="mt-4 text-sm text-muted">Sale prices come from Tradera.</p>
+        {marketplaces.length > 0 && (
+          <p className="mt-4 text-sm text-muted">Prices come from {LIST.format(marketplaces)}.</p>
         )}
       </Section>
     </div>
