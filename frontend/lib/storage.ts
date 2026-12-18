@@ -71,7 +71,16 @@ export function useRecent() {
     const others = read("tagr.recent", recentList, []).filter((known) => known.id !== item.id);
     write("tagr.recent", [item, ...others].slice(0, 8));
   }, []);
-  return { items, add };
+  const rename = useCallback((id: string, title: string) => {
+    const items = read("tagr.recent", recentList, []);
+    if (items.some((item) => item.id === id && item.title !== title)) {
+      write("tagr.recent", items.map((item) => item.id === id ? { ...item, title } : item));
+    }
+  }, []);
+  const dismiss = useCallback((id: string) => {
+    write("tagr.recent", read("tagr.recent", recentList, []).filter((item) => item.id !== id));
+  }, []);
+  return { items, add, rename, dismiss };
 }
 
 export function useSaved() {

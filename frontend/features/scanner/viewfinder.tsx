@@ -20,7 +20,7 @@ export function Viewfinder({ onPhoto, onClose, onFailure }: ViewfinderProps) {
 
   return (
     <>
-      <div className="relative aspect-[4/3]">
+      <div className="relative aspect-[4/3] bg-ink text-white">
         <video
           ref={camera.video}
           muted
@@ -38,18 +38,18 @@ export function Viewfinder({ onPhoto, onClose, onFailure }: ViewfinderProps) {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap gap-3 border-t border-white/20 p-4">
-        <Button variant="light" disabled={!camera.ready} onClick={take}>
+      <div className="flex flex-wrap gap-3 border-t border-line p-4">
+        <Button disabled={!camera.ready} onClick={take}>
           <Camera size={18} aria-hidden />
           Take photo
         </Button>
         {camera.canSwitch && (
-          <Button variant="onDark" onClick={camera.switchCamera}>
+          <Button variant="secondary" onClick={camera.switchCamera}>
             <SwitchCamera size={18} aria-hidden />
             Switch camera
           </Button>
         )}
-        <Button variant="onDark" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Close camera
         </Button>
       </div>

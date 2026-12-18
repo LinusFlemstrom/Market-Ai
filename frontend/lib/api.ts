@@ -90,7 +90,8 @@ export const api = {
     return call(schemas.searchResponse, "/search", { method: "POST", body: form, signal });
   },
 
-  imageUrl: (path: string) => `${BASE}${path}`,
+  imageUrl: (path: string | null) => path ? `${BASE}${path}` : null,
+  scanPhotoUrl: (id: string) => `${BASE}/api/v1/products/${encodeURIComponent(id)}/image`,
 };
 
 export function messageOf(error: unknown): string {

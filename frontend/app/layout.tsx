@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/site-header";
+import { TestDataProvider } from "@/components/test-data";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,10 +19,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-          {children}
-        </main>
+        <TestDataProvider>
+          <SiteHeader />
+          <main id="main" className="page-content">
+            {children}
+          </main>
+        </TestDataProvider>
       </body>
     </html>
   );

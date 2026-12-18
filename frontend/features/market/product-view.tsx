@@ -1,17 +1,19 @@
 "use client";
 
-import { Bookmark, BookmarkCheck, Pencil, RefreshCw } from "lucide-react";
+import { Bookmark, BookmarkCheck, Pencil, RefreshCw, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { AnalyzeMarketResponse, ProductResponse } from "@contracts/api";
 import type { ProductDetails, ProductIdentification } from "@contracts/product";
+import { useTestData } from "@/components/test-data";
 import { Button, buttonStyles } from "@/components/ui/button";
+import { ItemPhoto } from "@/components/ui/item-photo";
 import { Notice } from "@/components/ui/notice";
 import { AddTagPhoto } from "@/features/scanner/add-tag-photo";
 import { MAX_PHOTOS } from "@/features/scanner/photos";
 import { api, ApiFailure, messageOf } from "@/lib/api";
 import { percent, productTitle } from "@/lib/format";
-import { useCurrency, useSaved } from "@/lib/storage";
+import { useCurrency, useRecent, useSaved } from "@/lib/storage";
 import { ALL_ITEMS, LimitForm, type Limits } from "./limit-form";
 import { MarketResults } from "./market-results";
 import { ProductEditor } from "./product-editor";
@@ -24,6 +26,8 @@ const STATUS = {
 
 export function ProductView({ id }: { id: string }) {
   const [currency] = useCurrency();
+  const synthetic = useTestData();
+  const { rename } = useRecent();
   const saved = useSaved();
   const [product, setProduct] = useState<ProductResponse | null>(null);
   const [market, setMarket] = useState<AnalyzeMarketResponse | null>(null);
@@ -38,7 +42,9 @@ export function ProductView({ id }: { id: string }) {
       setError(null);
       try {
         setMarket(await api.analyze({ product_id: id, product: details, currency, ...limits }));
-        setProduct(await api.product(id));
+        const updated = await api.product(id);
+        setProduct(updated);
+        rename(id, productTitle(updated.identification.product));
         setEditing(false);
       } catch (cause) {
         setError(messageOf(cause));
@@ -46,7 +52,7 @@ export function ProductView({ id }: { id: string }) {
         setBusy(false);
       }
     },
-    [id, currency],
+    [id, currency, rename],
   );
 
   useEffect(() => {
@@ -122,25 +128,18 @@ export function ProductView({ id }: { id: string }) {
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-center">
-        {image_url && (
-          <img
-            src={api.imageUrl(image_url)}
-            alt="The photo you scanned"
-            className="aspect-square w-40 rounded-md bg-surface object-contain"
-          />
-        )}
+      <header className="flex flex-col gap-6 rounded-3xl border border-line/60 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-6">
+        <ItemPhoto src={api.imageUrl(image_url)} alt="scanned photo" className="h-52 w-full sm:size-52 lg:h-56 lg:w-72" zoom />
         <div className="min-w-0">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-tint px-3 py-1.5 text-sm font-semibold text-brand">
+            <ScanLine size={16} aria-hidden />
+            {synthetic && confidence !== null ? "Sample match" : STATUS[status]}
+            {!synthetic && confidence !== null && ` · ${percent(confidence * 100)} confidence`}
+            {confidence === null && status === "identified" && " by you"}
+          </p>
           <h1 className="text-3xl break-words sm:text-4xl">{title}</h1>
           {facts && <p className="mt-2 text-lg text-muted first-letter:uppercase">{facts}</p>}
-          <p className="mt-2">
-            {STATUS[status]}
-            {confidence !== null
-              ? `. The image model is ${percent(confidence * 100)} sure.`
-              : status === "identified"
-                ? " by you."
-                : "."}
-          </p>
+          {synthetic && <p className="mt-2 text-sm text-muted">Test mode uses sample matches and prices. It can’t recognize your item.</p>}
           {identification.evidence.length > 0 && (
             <div className="mt-3">
               <p className="font-medium">{product.photo_count > 1 ? "What the photos show" : "What the photo shows"}</p>
@@ -154,7 +153,7 @@ export function ProductView({ id }: { id: string }) {
           {!needsAnswer && (
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
-                variant="secondary"
+                variant={isSaved ? "secondary" : "primary"}
                 aria-pressed={isSaved}
                 onClick={() =>
                   isSaved
@@ -173,7 +172,7 @@ export function ProductView({ id }: { id: string }) {
                 {isSaved ? "Saved" : "Save"}
               </Button>
               <Button variant="secondary" disabled={busy} onClick={() => analyze(details, limits)}>
-                <RefreshCw size={18} aria-hidden />
+                <RefreshCw size={18} className={busy ? "animate-spin" : undefined} aria-hidden />
                 Update prices
               </Button>
               <Button variant="secondary" aria-expanded={editing} onClick={() => setEditing(!editing)}>

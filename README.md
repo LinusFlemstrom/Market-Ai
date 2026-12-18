@@ -14,8 +14,8 @@ what the item is worth, with a link to every listing behind the numbers.
 | Scanner, product page, calculator | Built |
 | Server, recognition, price statistics | Built |
 | Tradera and eBay | Built, not yet tried with real credentials |
-| Discover page | [Part 1](docs/parts/PART-1-DISCOVER.md), to be built |
-| Saved products page | [Part 2](docs/parts/PART-2-SAVED.md), to be built |
+| Discover page | [Part 1](docs/parts/PART-1-DISCOVER.md), built and tried with the test data |
+| Saved products page | [Part 2](docs/parts/PART-2-SAVED.md), built and tried with the test data |
 
 ## Folders
 

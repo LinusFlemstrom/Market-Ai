@@ -2,7 +2,7 @@ import { useId, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
 export const inputStyles =
-  "min-h-11 w-full min-w-0 rounded-md border border-line bg-surface px-3 placeholder:text-muted hover:border-muted";
+  "min-h-12 w-full min-w-0 rounded-md border border-line bg-surface px-3.5 placeholder:text-muted transition hover:border-muted focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10";
 
 type FieldProps = ComponentProps<"input"> & { label: string; suffix?: string; error?: string | null };
 
