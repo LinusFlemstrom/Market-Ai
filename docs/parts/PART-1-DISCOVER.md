@@ -16,8 +16,8 @@
 4. **Address bar.** Words and filters are kept in the URL, so reload, back and a shared link work.
    A photo cannot be in a URL, and that is fine.
 5. **Results.** Each listing shows title, price with currency, size, condition, shipping when known,
-   marketplace, whether it is an exact or a similar match, and a picture when there is one. It opens the
-   original listing in a new tab. These are all **asking prices**: say so once on the page.
+   marketplace, whether it is an exact or a similar match, and a picture when there is one. Each item opens
+   inside TAGR with a separate link to the original listing. Label the results as **asking prices**.
 6. **Sorting:** best match (the order the server sends), lowest price, highest price. Sort in the browser.
 7. **What the photo showed.** After a photo search, show what TAGR thinks the item is and how sure it is.
    When the status is `ambiguous` or `unidentified`, say that openly.
