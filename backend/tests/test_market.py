@@ -25,6 +25,30 @@ def analyze(*marketplaces, product=RUNNER, currency="SEK", **options):
 # --- matching ---------------------------------------------------------------------------------------
 
 
+def test_discovery_sales_only_use_completed_recent_sales_in_the_requested_currency():
+    sale = raw(price=100, currency="EUR", sold_days_ago=20)
+    shop = FakeMarketplace(
+        sold=[
+            sale,
+            sale,
+            raw(),
+            raw(price=0, sold_days_ago=1),
+            raw(sold_days_ago=121),
+            raw(sold_days_ago=-1),
+        ]
+    )
+    other = FakeMarketplace(name="active-only", has_sold_data=False)
+    down = FakeMarketplace(name="down", error=ProviderError("Offline"))
+    service = MarketService([shop, other, down], [], FixedRates(), cache_seconds=60)
+    result = service.recent_sales("Runner 90", "SEK")
+    assert [item.price for item in result.sales] == [1100]
+    assert result.sales[0].original_currency == "EUR"
+    assert [provider.state for provider in result.providers] == ["ok", "unavailable"]
+    assert service.recent_sales(" Runner   90 ", "EUR").sales[0].price == 100
+    assert shop.queries == [("sold", "Runner 90")]
+    assert other.queries == []
+
+
 @pytest.mark.parametrize(
     ("product", "title", "expected"),
     [

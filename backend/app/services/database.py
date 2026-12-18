@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import create_engine, delete, event, select, text
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models.tables import Base, MarketAnalysisRow, MarketplaceListing, Product
+from app.models.tables import Base, MarketAnalysisRow, MarketplaceCache, MarketplaceListing, Product
 from app.schemas.contracts import AnalyzeMarketResponse, ProductIdentification
 
 
@@ -22,6 +24,45 @@ class Database:
 
     def create_tables(self) -> None:
         Base.metadata.create_all(self.engine)
+        with self.session.begin() as session:
+            session.execute(delete(MarketplaceCache).where(MarketplaceCache.expires_at <= datetime.now(UTC)))
+
+    def cached_page(self, key: str, since: datetime, now: datetime) -> dict | None:
+        # Also respect a shorter lifetime configured after a restart.
+        with self.session() as session:
+            return session.scalar(
+                select(MarketplaceCache.payload).where(
+                    MarketplaceCache.key == key,
+                    MarketplaceCache.fetched_at > since,
+                    MarketplaceCache.fetched_at <= now,
+                    MarketplaceCache.expires_at > now,
+                )
+            )
+
+    def save_page(
+        self, key: str, provider: str, kind: str, fetched_at: datetime, expires_at: datetime, payload: dict
+    ) -> None:
+        insert = sqlite_insert if self.engine.dialect.name == "sqlite" else postgres_insert
+        values = {
+            "provider": provider,
+            "kind": kind,
+            "fetched_at": fetched_at,
+            "expires_at": expires_at,
+            "payload": payload,
+        }
+        # Replace the whole result, including empty results. A slower worker cannot overwrite newer data.
+        statement = (
+            insert(MarketplaceCache)
+            .values(key=key, **values)
+            .on_conflict_do_update(
+                index_elements=[MarketplaceCache.key],
+                set_=values,
+                where=MarketplaceCache.fetched_at <= fetched_at,
+            )
+        )
+        with self.session.begin() as session:
+            session.execute(delete(MarketplaceCache).where(MarketplaceCache.expires_at <= fetched_at))
+            session.execute(statement)
 
     def is_healthy(self) -> bool:
         try:

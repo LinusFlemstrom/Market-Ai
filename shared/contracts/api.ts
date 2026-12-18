@@ -35,6 +35,19 @@ export interface AnalyzeMarketResponse {
   notices: string[];
 }
 
+/** POST /api/v1/market/sales. Shared across the listings in one Discover search. */
+export interface SalesRequest {
+  query: string;
+  currency: string;
+}
+
+export interface SalesResponse {
+  /** Completed sales within 120 days, before matching against an individual listing. */
+  sales: ComparableListing[];
+  providers: ProviderStatus[];
+  notices: string[];
+}
+
 /**
  * POST /api/v1/search (multipart/form-data). Send `query`, `image` or both, plus optional
  * brand, category, size, min_price, max_price and currency.

@@ -12,6 +12,8 @@ from app.schemas.contracts import (
     HealthResponse,
     IdentifyResponse,
     ProductResponse,
+    SalesRequest,
+    SalesResponse,
     SearchResponse,
 )
 from app.services.orchestrator import MAX_PHOTOS, Orchestrator
@@ -60,6 +62,12 @@ def identify(
 @router.post("/market/analyze")
 def analyze_market(service: Service, body: AnalyzeMarketRequest) -> AnalyzeMarketResponse:
     return service.analyze(body)
+
+
+@router.post("/market/sales")
+def recent_sales(service: Service, body: SalesRequest) -> SalesResponse:
+    """Fetch completed sales for Discover without saving a scan or changing a product report."""
+    return service.market.recent_sales(body.query, body.currency)
 
 
 @router.get("/market/{product_id}")

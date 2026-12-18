@@ -141,6 +141,17 @@ class AnalyzeMarketResponse(Contract):
     notices: list[str]
 
 
+class SalesRequest(Contract):
+    query: str = Field(min_length=3, max_length=100, pattern=r"\S")
+    currency: str = Field(default="SEK", pattern=r"^[A-Z]{3}$")
+
+
+class SalesResponse(Contract):
+    sales: list[ComparableListing]
+    providers: list[ProviderStatus]
+    notices: list[str]
+
+
 class SearchResponse(Contract):
     query: str
     currency: str

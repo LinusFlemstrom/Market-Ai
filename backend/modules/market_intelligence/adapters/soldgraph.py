@@ -80,6 +80,7 @@ class SoldgraphAdapter:
         )
         self._ebay_country = ebay_country.lower()
         self._vinted_country = vinted_country.lower()
+        self.cache_scope = f"{self._ebay_country}:{self._vinted_country}"
         self._patience = patience
 
     def _search(self, endpoint: str, params: dict) -> dict:

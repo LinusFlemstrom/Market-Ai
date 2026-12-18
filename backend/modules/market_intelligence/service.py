@@ -2,11 +2,9 @@
 
 import logging
 import re
-import threading
-import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.schemas.contracts import (
     AnalyzeMarketResponse,
@@ -16,6 +14,7 @@ from app.schemas.contracts import (
     MatchQuality,
     ProductDetails,
     ProviderStatus,
+    SalesResponse,
 )
 from modules.market_intelligence import statistics
 from modules.market_intelligence.adapters.base import (
@@ -24,6 +23,7 @@ from modules.market_intelligence.adapters.base import (
     ProviderError,
     RawListing,
 )
+from modules.market_intelligence.cache import ListingCache, PageStore
 from modules.market_intelligence.currency import CurrencyConverter
 from modules.market_intelligence.item_type import is_child_size, item_types
 from modules.market_intelligence.matching import match_listing
@@ -73,13 +73,18 @@ class MarketService:
         not_configured: list[ProviderStatus],
         converter: CurrencyConverter,
         cache_seconds: int,
+        *,
+        sales_cache_seconds: int | None = None,
+        cache_store: PageStore | None = None,
     ):
         self.adapters = adapters
         self.not_configured = not_configured
         self._converter = converter
         self._cache_seconds = cache_seconds
-        self._cache: dict[tuple[str, str, str], tuple[float, ListingPage]] = {}
-        self._lock = threading.Lock()
+        self._sales_cache_seconds = cache_seconds
+        if cache_seconds > 0 and sales_cache_seconds is not None:
+            self._sales_cache_seconds = sales_cache_seconds
+        self._cache = ListingCache(cache_store)
 
     def statuses(self) -> list[ProviderStatus]:
         return [ProviderStatus(name=a.name, state="ok") for a in self.adapters] + self.not_configured
@@ -87,16 +92,25 @@ class MarketService:
     # --- fetching -----------------------------------------------------------------------------------
 
     def _fetch(self, adapter: MarketplaceAdapter, kind: str, query: str) -> ListingPage:
-        key = (adapter.name, kind, query)
-        now = time.monotonic()
-        with self._lock:
-            self._cache = {k: v for k, v in self._cache.items() if now - v[0] < self._cache_seconds}
-            if key in self._cache:
-                return self._cache[key][1]
-        page = adapter.search_sold(query, SOLD_DAYS) if kind == "sold" else adapter.search_active(query)
-        with self._lock:
-            self._cache[key] = (now, page)
-        return page
+        scope = getattr(adapter, "cache_scope", "")
+        sold = kind == "sold"
+        page = self._cache.get_or_fetch(
+            adapter.name,
+            f"{scope}:{SOLD_DAYS}" if sold else scope,
+            kind,
+            query,
+            self._sales_cache_seconds if sold else self._cache_seconds,
+            lambda: adapter.search_sold(query, SOLD_DAYS) if sold else adapter.search_active(query),
+        )
+        if not sold:
+            return page
+        # A sale can age out of the reporting window while its page is still fresh.
+        now = datetime.now(UTC)
+        oldest = now - timedelta(days=SOLD_DAYS)
+        return ListingPage(
+            [item for item in page.listings if item.sold_at and oldest <= item.sold_at <= now],
+            complete=page.complete,
+        )
 
     def _fetch_broadening(self, adapter: MarketplaceAdapter, kind: str, queries: list[str]) -> ListingPage:
         found: dict[str, RawListing] = {}
@@ -282,6 +296,26 @@ class MarketService:
 
     # --- discovery ----------------------------------------------------------------------------------
 
+    def recent_sales(self, query: str, currency: str) -> SalesResponse:
+        """One cached search per sales provider. The viewer matches these to each selected item."""
+        query = " ".join(query.split())
+        if len(query) < 3:
+            return SalesResponse(sales=[], providers=[], notices=["Too little text to look up sales."])
+        pages, statuses = self._ask_all(
+            [adapter for adapter in self.adapters if adapter.has_sold_data],
+            lambda adapter: self._fetch(adapter, "sold", query),
+        )
+        unique = {
+            (item.source, item.listing_id): item
+            for page in pages.values()
+            for item in page.listings
+            if item.price > 0
+        }
+        sales, skipped = self._convert(
+            [(item, "unknown") for item in _without_duplicates(list(unique.values()))], currency
+        )
+        return SalesResponse(sales=sales, providers=statuses, notices=self._rate_notice(skipped))
+
     def search(
         self,
         query: str,
@@ -293,7 +327,17 @@ class MarketService:
     ) -> tuple[list[ComparableListing], list[ProviderStatus], list[str]]:
         def ask(adapter: MarketplaceAdapter) -> ListingPage:
             image_search = getattr(adapter, "search_by_image", None)
-            by_image = image_search(jpeg).listings if jpeg and image_search else []
+            by_image = []
+            if jpeg and image_search:
+                page = self._cache.get_or_fetch(
+                    adapter.name,
+                    getattr(adapter, "cache_scope", ""),
+                    "image",
+                    jpeg,
+                    self._cache_seconds,
+                    lambda: image_search(jpeg),
+                )
+                by_image = page.listings
             by_text = self._fetch(adapter, "active", query).listings if len(query) >= 3 else []
             return ListingPage(list({i.listing_id: i for i in [*by_image, *by_text]}.values()))
 

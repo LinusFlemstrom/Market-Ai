@@ -12,6 +12,7 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "shared" / "examples"
 MODELS = {
     "identify.json": contracts.IdentifyResponse,
     "market.json": contracts.AnalyzeMarketResponse,
+    "sales.json": contracts.SalesResponse,
     "search.json": contracts.SearchResponse,
     "product.json": contracts.ProductResponse,
     "health.json": contracts.HealthResponse,

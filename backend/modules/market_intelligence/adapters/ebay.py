@@ -34,6 +34,7 @@ class EbayAdapter:
         transport: httpx.BaseTransport | None = None,
     ):
         self._credentials = (client_id, client_secret)
+        self.cache_scope = marketplace_id
         self._client = httpx.Client(
             timeout=timeout, transport=transport, headers={"X-EBAY-C-MARKETPLACE-ID": marketplace_id}
         )
