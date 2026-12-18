@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ItemPhoto } from "@/components/ui/item-photo";
-import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { dateTime, money, percent, productTitle, shortDate } from "@/lib/format";
 import { askingChange, coverage, MAX_COMPARE, soldChange, type PriceChange, type Row } from "./saved-logic";
@@ -106,7 +105,7 @@ export function SavedCard({
         {state.status === "loading" ? (
           <div className="size-24 shrink-0 animate-pulse rounded-md bg-paper sm:size-32" aria-hidden />
         ) : (
-          <ItemPhoto src={api.imageUrl(image)} alt={`scan of ${title}`} className="size-24 sm:size-32" zoom />
+          <ItemPhoto src={image} alt={`scan of ${title}`} className="size-24 sm:size-32" zoom />
         )}
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold break-words">

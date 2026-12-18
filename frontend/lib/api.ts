@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { AnalyzeMarketRequest, SalesRequest } from "@contracts/api";
 import * as schemas from "./schemas";
 
-const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const OFFLINE = "The TAGR server does not answer. Check that it is running, then try again.";
 
 export class ApiFailure extends Error {
   constructor(
@@ -17,10 +17,10 @@ export class ApiFailure extends Error {
 async function call<T>(schema: z.ZodType<T>, path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}/api/v1${path}`, init);
+    response = await fetch(`/api/v1${path}`, init);
   } catch (cause) {
     if (init?.signal?.aborted) throw cause;
-    throw new ApiFailure("offline", "The TAGR server does not answer. Check that it is running, then try again.");
+    throw new ApiFailure("offline", OFFLINE);
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -29,7 +29,8 @@ async function call<T>(schema: z.ZodType<T>, path: string, init?: RequestInit): 
       const { code, message, request_id } = parsed.data.error;
       throw new ApiFailure(code, message, request_id);
     }
-    throw new ApiFailure("http_error", "The server answered with an error. Try again.");
+    // The API always explains its errors, so this one is from the website, which could not reach it.
+    throw new ApiFailure("offline", OFFLINE);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
@@ -98,8 +99,7 @@ export const api = {
     return call(schemas.searchResponse, "/search", { method: "POST", body: form, signal });
   },
 
-  imageUrl: (path: string | null) => path ? `${BASE}${path}` : null,
-  scanPhotoUrl: (id: string) => `${BASE}/api/v1/products/${encodeURIComponent(id)}/image`,
+  scanPhotoUrl: (id: string) => `/api/v1/products/${encodeURIComponent(id)}/image`,
 };
 
 export function messageOf(error: unknown): string {

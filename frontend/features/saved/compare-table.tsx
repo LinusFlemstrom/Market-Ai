@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { MarketAnalysis } from "@contracts/market";
 import { ItemPhoto } from "@/components/ui/item-photo";
-import { api } from "@/lib/api";
 import { money, productTitle } from "@/lib/format";
 import { LEVELS, RELIABILITY, TRENDS } from "./saved-card";
 import { coverage, marketOf, type Row } from "./saved-logic";
@@ -30,7 +29,7 @@ export function CompareTable({ rows }: { rows: Row[] }) {
                 <Link href={`/product/${encodeURIComponent(row.item.id)}`} className="block underline-offset-4 hover:text-brand hover:underline">
                   {row.state.status === "ready" ? (
                     <>
-                      <ItemPhoto src={api.imageUrl(row.state.product.image_url)} alt="" className="mb-3 size-20" />
+                      <ItemPhoto src={row.state.product.image_url} alt="" className="mb-3 size-20" />
                       {productTitle(row.state.product.identification.product)}
                     </>
                   ) : row.item.title}
