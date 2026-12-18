@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { AnalyzeMarketResponse, ProviderStatus } from "@contracts/api";
 import { Notice } from "@/components/ui/notice";
+import { ListingViewer } from "@/features/listings/listing-navigation";
 import { readDeal, type DealText } from "@/lib/deal";
 import { dateTime, money, percent, sourceName } from "@/lib/format";
 import { DealCheck } from "./deal-check";
@@ -90,6 +91,7 @@ export function MarketResults({ market }: { market: AnalyzeMarketResponse }) {
 
   return (
     <div className="grid grid-cols-1 gap-6">
+      <ListingViewer listings={analysis.comparables} backLabel="Back to report" />
       {notices.map((notice) => (
         <Notice key={notice} tone="caution" title={notice} />
       ))}

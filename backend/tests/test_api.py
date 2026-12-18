@@ -59,6 +59,17 @@ def test_photo_to_market_analysis(client):
     assert stored.json() == response.json()
 
 
+def test_sales_lookup_needs_no_scan_or_photo(client):
+    response = client.post("/api/v1/market/sales", json={"query": "Runner 90", "currency": "SEK"})
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["sales"]) == 16
+    assert all(item["listing_type"] == "sold" and item["sold_at"] for item in data["sales"])
+    assert data["providers"][0]["state"] == "ok"
+    assert client.post("/api/v1/market/sales", json={"query": ""}).status_code == 422
+    assert client.post("/api/v1/market/sales", json={"query": "nothing"}).json()["sales"] == []
+
+
 def test_new_analysis_replaces_the_old_listings(client):
     identification = identify(client).json()["identification"]
     first = analyze(client, identification).json()["analysis"]

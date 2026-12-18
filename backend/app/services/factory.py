@@ -2,6 +2,7 @@
 
 from app.core.config import Settings
 from app.schemas.contracts import ProviderStatus
+from app.services.database import Database
 from modules.market_intelligence.adapters.ebay import EbayAdapter
 from modules.market_intelligence.adapters.soldgraph import SoldgraphAdapter
 from modules.market_intelligence.adapters.tradera import TraderaAdapter
@@ -27,7 +28,7 @@ def build_recognition(settings: Settings) -> RecognitionService | None:
     return None
 
 
-def build_market(settings: Settings) -> MarketService:
+def build_market(settings: Settings, database: Database) -> MarketService:
     if settings.use_fixtures:
         from app.services.fixtures import FixtureMarketplace
 
@@ -66,4 +67,6 @@ def build_market(settings: Settings) -> MarketService:
         ],
         CurrencyConverter(),
         settings.marketplace_cache_seconds,
+        sales_cache_seconds=settings.marketplace_sales_cache_seconds,
+        cache_store=database,
     )

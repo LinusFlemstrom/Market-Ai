@@ -6,13 +6,14 @@ import { cn } from "@/lib/cn";
 
 interface PhotoProps {
   src: string | null;
+  fullSrc?: string;
   alt: string;
   className: string;
   zoom?: boolean;
 }
 
 /** Never substitute another product, a category illustration or a comparable listing. */
-export function ItemPhoto({ src, alt, className, zoom = false }: PhotoProps) {
+export function ItemPhoto({ src, fullSrc, alt, className, zoom = false }: PhotoProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = cn("relative block shrink-0 overflow-hidden rounded-md bg-paper", className);
@@ -26,15 +27,16 @@ export function ItemPhoto({ src, alt, className, zoom = false }: PhotoProps) {
     );
   }
 
+  const imageSrc = fullSrc && fullSrc !== failed ? fullSrc : src;
   const image = (
     <img
-      key={src}
-      src={src}
+      key={imageSrc}
+      src={imageSrc}
       alt={alt}
       loading={zoom ? "eager" : "lazy"}
       referrerPolicy="no-referrer"
       className="size-full object-contain"
-      onError={() => setFailed(src)}
+      onError={() => setFailed(imageSrc)}
     />
   );
   if (!zoom) return <span className={frame}>{image}</span>;
@@ -57,7 +59,7 @@ export function ItemPhoto({ src, alt, className, zoom = false }: PhotoProps) {
         <button type="button" className="absolute top-2 right-2 rounded-full bg-white p-2.5 shadow-md hover:text-brand" onClick={() => dialog.current?.close()} aria-label="Close photo">
           <X size={22} aria-hidden />
         </button>
-        <img src={src} alt={alt} className="max-h-[85dvh] object-contain" referrerPolicy="no-referrer" />
+        <img src={imageSrc} alt={alt} className="max-h-[85dvh] object-contain" referrerPolicy="no-referrer" />
       </dialog>
     </>
   );

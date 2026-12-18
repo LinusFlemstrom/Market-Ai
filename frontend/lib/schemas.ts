@@ -10,6 +10,7 @@ import type {
   IdentifyResponse,
   ProductResponse,
   ProviderStatus,
+  SalesResponse,
   SearchResponse,
 } from "@contracts/api";
 import type { ComparableListing, MarketAnalysis } from "@contracts/market";
@@ -103,6 +104,12 @@ export const marketResponse = z.object({
   providers: z.array(provider),
   notices: z.array(z.string()),
 }) satisfies z.ZodType<AnalyzeMarketResponse>;
+
+export const salesResponse = z.object({
+  sales: z.array(listing.extend({ listing_type: z.literal("sold"), sold_at: z.string() })),
+  providers: z.array(provider),
+  notices: z.array(z.string()),
+}) satisfies z.ZodType<SalesResponse>;
 
 export const searchResponse = z.object({
   query: z.string(),

@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database = Database(settings.resolved_database_url)
         database.create_tables()
         app.state.orchestrator = Orchestrator(
-            settings, database, build_recognition(settings), build_market(settings)
+            settings, database, build_recognition(settings), build_market(settings, database)
         )
         if settings.use_fixtures:
             logger.warning("APP_ENV=fixtures: serving SYNTHETIC data, not market data")

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ComparableListing, ListingType } from "@contracts/market";
 import { Button } from "@/components/ui/button";
 import { ItemPhoto } from "@/components/ui/item-photo";
+import { listingKey, ListingLink } from "@/features/listings/listing-navigation";
 import { cn } from "@/lib/cn";
 import { money, shortDate, sourceName } from "@/lib/format";
 
@@ -56,20 +57,18 @@ export function ListingsTable({ listings }: { listings: ComparableListing[] }) {
             </thead>
             <tbody>
               {shown.map((item) => (
-                <tr key={`${item.source}-${item.listing_id}`} className="border-b border-line align-top">
+                <tr key={listingKey(item)} className="relative border-b border-line align-top hover:bg-paper">
                   <td className="py-3 pr-4">
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-3 font-medium underline-offset-4 hover:text-brand hover:underline"
+                    <ListingLink
+                      listing={item}
+                      className="flex items-center gap-3 font-medium underline-offset-4 after:absolute after:inset-0 hover:text-brand hover:underline"
                     >
                       <ItemPhoto src={item.image_url} alt="" className="size-14" />
                       <span>
                         {item.title}
                         <span className="block text-sm font-normal text-muted">{sourceName(item.source)}</span>
                       </span>
-                    </a>
+                    </ListingLink>
                   </td>
                   <td className="tabular py-3 pr-4 text-right whitespace-nowrap">
                     <span className={cn("font-semibold", type === "active" ? "text-asking" : "text-sold")}>{money(item.price, item.currency)}</span>

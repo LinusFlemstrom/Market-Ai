@@ -23,6 +23,21 @@ Never commit or send `.env`.
 With an empty `DATABASE_URL`, the server uses a SQLite file in `backend/data/`. For PostgreSQL, run
 `docker compose up -d db` and use the address shown in `.env.example`.
 
+### Marketplace cache
+
+The API creates `marketplace_cache` in the same database at startup. By default, active listings and
+marketplace image search results are reused for one hour. Completed sales are reused for four hours.
+To change the durations, set these values in the root `.env` and restart the API.
+
+| Setting | Default in seconds | Effect of zero |
+| --- | ---: | --- |
+| `MARKETPLACE_CACHE_SECONDS` | 3600 | Disable all marketplace caching |
+| `MARKETPLACE_SALES_CACHE_SECONDS` | 14400 | Disable caching for completed sales |
+
+The first request after expiry fetches fresh listings. Older rows are cleaned up at startup and when
+writing a new result. Saved product reports keep their own snapshots. Image recognition calls to Claude
+are separate from marketplace lookups.
+
 ## Tests
 
 - `backend/`: `python -m pytest` and `python -m ruff check .`, using the Python in `.venv`

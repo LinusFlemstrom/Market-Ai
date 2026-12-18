@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     soldgraph_ebay_country: str = "de"
     soldgraph_vinted_country: str = "se"
     marketplace_timeout_seconds: float = 12
-    marketplace_cache_seconds: int = 900
+    marketplace_cache_seconds: int = 3600
+    marketplace_sales_cache_seconds: int = 14400
 
     @property
     def use_fixtures(self) -> bool:

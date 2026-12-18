@@ -1,17 +1,14 @@
+import { ChevronRight } from "lucide-react";
 import type { ProviderStatus } from "@contracts/api";
-import type { ComparableListing, MatchQuality } from "@contracts/market";
+import type { ComparableListing } from "@contracts/market";
 import type { ProductIdentification } from "@contracts/product";
 import { useTestData } from "@/components/test-data";
 import { ItemPhoto, SearchPhoto } from "@/components/ui/item-photo";
 import { Notice } from "@/components/ui/notice";
+import { MATCH } from "@/features/listings/listing-details";
+import { ListingLink } from "@/features/listings/listing-navigation";
 import { money, percent, productTitle, sourceName } from "@/lib/format";
 import { candidateName } from "./search-params";
-
-const MATCH: Record<MatchQuality, string> = {
-  exact: "Exact match",
-  approximate: "Similar item",
-  unknown: "Match not checked",
-};
 
 export function ListingCard({ listing }: { listing: ComparableListing }) {
   const facts = [
@@ -21,35 +18,34 @@ export function ListingCard({ listing }: { listing: ComparableListing }) {
     MATCH[listing.product_match],
   ];
   return (
-    <li className="flex gap-4 rounded-md bg-surface p-4">
-      <ItemPhoto src={listing.image_url} alt={listing.title} className="size-20 sm:size-28" />
-      <div className="min-w-0 flex-1">
-        <a
-          href={listing.url}
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold break-words underline-offset-4 hover:text-brand hover:underline"
-        >
-          {listing.title}
-          <span className="sr-only"> (opens {sourceName(listing.source)} in a new tab)</span>
-        </a>
-        <p className="tabular mt-1">
-          <span className="text-lg font-semibold text-asking">{money(listing.price, listing.currency)}</span>
-          {listing.original_currency !== listing.currency && (
-            <span className="text-sm text-muted"> ({money(listing.original_price, listing.original_currency)})</span>
-          )}
-          {listing.shipping_cost !== null && (
-            <span className="text-sm text-muted"> + {money(listing.shipping_cost, listing.currency)} shipping</span>
-          )}
-        </p>
-        <ul className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted">
-          {facts.map((fact) => (
-            <li key={fact} className="first-letter:uppercase">
-              {fact}
-            </li>
-          ))}
-        </ul>
-      </div>
+    <li className="rounded-md bg-surface transition-colors hover:border-brand/50">
+      <ListingLink
+        listing={listing}
+        aria-label={`View ${listing.title}, ${money(listing.price, listing.currency)}, ${sourceName(listing.source)}`}
+        className="group flex h-full items-center gap-3 rounded-[inherit] p-3 sm:gap-4 sm:p-4"
+      >
+        <ItemPhoto src={listing.image_url} alt="" className="size-20 sm:size-28" />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold wrap-anywhere group-hover:text-brand">{listing.title}</h3>
+          <p className="tabular mt-1">
+            <span className="text-lg font-semibold text-asking">{money(listing.price, listing.currency)}</span>
+            {listing.original_currency !== listing.currency && (
+              <span className="text-sm text-muted"> ({money(listing.original_price, listing.original_currency)})</span>
+            )}
+            {listing.shipping_cost !== null && (
+              <span className="text-sm text-muted"> + {money(listing.shipping_cost, listing.currency)} shipping</span>
+            )}
+          </p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted">
+            {facts.map((fact) => (
+              <li key={fact} className="first-letter:uppercase">
+                {fact}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <ChevronRight className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand" size={18} aria-hidden />
+      </ListingLink>
     </li>
   );
 }

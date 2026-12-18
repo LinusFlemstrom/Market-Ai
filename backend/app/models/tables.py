@@ -8,6 +8,19 @@ class Base(DeclarativeBase):
     pass
 
 
+class MarketplaceCache(Base):
+    """One replaceable page per provider, market, request type and normalized search."""
+
+    __tablename__ = "marketplace_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(10))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
 class Product(Base):
     __tablename__ = "products"
 
