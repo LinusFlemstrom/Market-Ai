@@ -102,11 +102,12 @@ export function SiteHeader() {
           <Help />
           <div className="relative flex items-center">
             <Globe2 size={17} aria-hidden className="pointer-events-none absolute left-3 hidden sm:block" />
+            {/* Smaller text makes iPhones zoom in on the page when the menu is opened. */}
             <select
               aria-label="Currency"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
-              className="min-h-10 appearance-none rounded-xl border border-line bg-transparent pr-8 pl-3 text-sm font-semibold transition-colors hover:cursor-pointer hover:border-brand sm:pl-9"
+              className="min-h-10 appearance-none rounded-xl border border-line bg-transparent pr-8 pl-3 text-base font-semibold transition-colors hover:cursor-pointer hover:border-brand sm:pl-9"
             >
               {CURRENCIES.map((code) => <option key={code}>{code}</option>)}
             </select>
