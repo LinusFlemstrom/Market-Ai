@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-paper: #eceff2;
+  --color-surface: #ffffff;
+  --color-ink: #11151a;
+  --color-muted: #55606c;
+  --color-line: #cfd6dd;
+  /* Data colours. Asking prices and completed sales keep these everywhere. */
+  --color-asking: #c8641b;
+  --color-sold: #1e5bd6;
+  --color-danger: #b3261e;
+  --color-caution: #fff3d6;
+
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    scroll-padding-top: 5rem;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  h1 {
+    font-stretch: 116%;
+    font-weight: 680;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: 1.375rem;
+    font-stretch: 110%;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-sold);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes scan {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@utility scan-line {
+  animation: scan 1.8s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

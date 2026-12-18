@@ -1,0 +1,29 @@
+# Architecture & ownership
+
+## Product flow
+Browser camera/upload or text query → FastAPI orchestration → recognition → market intelligence → normalized response → frontend.
+
+## Ownership
+See [TEAM_WORKFLOW.md](TEAM_WORKFLOW.md).
+
+## Non-negotiable data rules
+1. Active asking prices and completed sale prices are separate populations.
+2. Every listing must include its source, URL, observed timestamp, currency, condition and match quality where available.
+3. Do not invent prices, demand metrics, listing URLs or identification certainty.
+4. Unknown data is `null` / `unknown`, not zero.
+5. Every aggregate includes sample counts and data-quality context.
+6. Normalize currencies only when a reliable exchange-rate source and timestamp are available.
+7. Approximate product matches must not silently count as exact matches.
+
+## Public API ownership
+Only the central FastAPI application exposes public routes. Feature modules expose service functions; they must not independently register conflicting public routes.
+
+## Search orchestration
+`POST /api/v1/search` accepts either text or image input. The orchestrator calls recognition/candidate generation as needed, then queries market intelligence.
+
+## Additions to the first contract
+The starter contract kept all its fields. These were added, and `shared/contracts/` is the reference:
+- Listings: sale date, shipping, picture, and the original price and currency.
+- Data quality: separate counts for asking prices and sales, left-out extremes, and what the figures are based on.
+- Answers carry the state of each marketplace and notices for the user.
+- `GET /api/v1/products/{id}/image` returns the scanned photo.

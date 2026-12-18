@@ -1,0 +1,19 @@
+{
+  "status": "ok",
+  "service": "tagr-api",
+  "version": "0.1.0",
+  "database": "ok",
+  "recognition": {
+    "name": "synthetic",
+    "state": "ok",
+    "detail": null
+  },
+  "marketplaces": [
+    {
+      "name": "synthetic",
+      "state": "ok",
+      "detail": null
+    }
+  ],
+  "synthetic_data": true
+}
