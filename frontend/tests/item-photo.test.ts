@@ -48,6 +48,5 @@ describe("item photos", () => {
     const html = renderToStaticMarkup(createElement(ListingCard, { listing: { ...listing, image_url: null } }));
     expect(html).toContain("Photo unavailable");
     expect(html).not.toContain("<img");
-    expect(api.imageUrl(null)).toBeNull();
   });
 });

@@ -1,13 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { TestDataProvider } from "@/components/test-data";
+import { AppSetup } from "@/features/install/app-setup";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "TAGR", template: "%s | TAGR" },
   description: "Photograph a garment or a pair of shoes and see what the second-hand market pays for it.",
+  applicationName: "TAGR",
+  appleWebApp: { title: "TAGR" },
+  // iPhones would turn long numbers, such as prices, into phone links.
+  formatDetection: { telephone: false },
 };
+
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -24,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main id="main" className="page-content">
             {children}
           </main>
+          <AppSetup />
         </TestDataProvider>
       </body>
     </html>

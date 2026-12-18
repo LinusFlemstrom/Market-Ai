@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
+from app.core.config import Settings
 from modules.market_intelligence.adapters import http as adapter_http
 from modules.market_intelligence.adapters.base import ProviderError
 from modules.market_intelligence.adapters.ebay import EbayAdapter
@@ -212,6 +213,17 @@ def test_soldgraph_sales_leave_out_best_offers_and_old_or_undated_sales():
     assert (sold.source, sold.price, sold.currency, sold.shipping_cost) == ("ebay", 80.5, "EUR", 0)
     assert (sold.condition, sold.size, sold.sold_at.date()) == ("used", "43", today - timedelta(days=3))
     assert not page.complete
+
+
+def test_soldgraph_asks_for_no_sales_from_abroad_unless_a_country_is_chosen():
+    def handler(request):
+        raise AssertionError("This search would cost a request.")
+
+    assert Settings(_env_file=None).soldgraph_ebay_country == ""
+    swedish = SoldgraphAdapter("secret-key", "", "se", 5, transport=httpx.MockTransport(handler))
+    assert not swedish.has_sold_data
+    assert swedish.search_sold("runner", 120).listings == []
+    assert soldgraph(handler).has_sold_data
 
 
 def test_soldgraph_failed_or_slow_searches_become_provider_errors():

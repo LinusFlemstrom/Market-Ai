@@ -64,6 +64,7 @@ const savedList = z.array(saved);
 const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 
 export const useCurrency = () => useStored("tagr.currency", currencySchema, "SEK");
+export const useInstallHidden = () => useStored("tagr.install-hidden", z.boolean(), false);
 
 export function useRecent() {
   const [items] = useStored<RecentProduct[]>("tagr.recent", recentList, NONE);

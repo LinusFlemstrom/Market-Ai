@@ -129,7 +129,7 @@ export function ProductView({ id }: { id: string }) {
   return (
     <div className="grid grid-cols-1 gap-8">
       <header className="flex flex-col gap-6 rounded-3xl border border-line/60 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-6">
-        <ItemPhoto src={api.imageUrl(image_url)} alt="scanned photo" className="h-52 w-full sm:size-52 lg:h-56 lg:w-72" zoom />
+        <ItemPhoto src={image_url} alt="scanned photo" className="h-52 w-full sm:size-52 lg:h-56 lg:w-72" zoom />
         <div className="min-w-0">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-tint px-3 py-1.5 text-sm font-semibold text-brand">
             <ScanLine size={16} aria-hidden />

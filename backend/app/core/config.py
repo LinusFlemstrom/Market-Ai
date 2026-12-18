@@ -27,8 +27,9 @@ class Settings(BaseSettings):
     ebay_client_secret: str = ""
     ebay_marketplace_id: str = "EBAY_DE"
     soldgraph_key: str = ""
-    # eBay sites: us, uk, ca, au, de, fr, it or es. Vinted sites include se, de, fr and uk.
-    soldgraph_ebay_country: str = "de"
+    # Empty leaves out eBay sales, because eBay has no Swedish site: us, uk, ca, au, de, fr, it or es.
+    soldgraph_ebay_country: str = ""
+    # Vinted sites include se, de, fr and uk.
     soldgraph_vinted_country: str = "se"
     marketplace_timeout_seconds: float = 12
     marketplace_cache_seconds: int = 3600

@@ -33,7 +33,10 @@ export function usePhotos() {
 
       const ready = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
       const added = ready.slice(0, MAX_PHOTOS - latest.current.length);
-      const items = added.map((blob) => ({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) }));
+      const items = added.map((blob) => {
+        const url = URL.createObjectURL(blob);
+        return { id: url, blob, url };
+      });
       if (items.length > 0) update([...latest.current, ...items]);
 
       const failed = results.find((result) => result.status === "rejected");
