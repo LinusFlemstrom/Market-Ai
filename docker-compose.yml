@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tagr
+      POSTGRES_USER: tagr
+      POSTGRES_PASSWORD: tagr_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - tagr_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tagr -d tagr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  tagr_postgres:
