@@ -9,6 +9,8 @@ import {
   cleanPrice,
   EMPTY_FILTERS,
   hasFilters,
+  photoFor,
+  priceErrorsFound,
   readParams,
   sortListings,
   writeParams,
@@ -42,6 +44,14 @@ describe("address bar", () => {
     expect(readParams(new URLSearchParams(writeParams(filters, "price-asc")))).toEqual({ filters, sort: "price-asc" });
   });
 
+  it("cuts very long values from the address", () => {
+    const long = "a".repeat(500);
+    const { filters } = readParams(new URLSearchParams({ q: long, brand: long, min: long }));
+    expect(filters.query).toHaveLength(200);
+    expect(filters.brand).toHaveLength(200);
+    expect(filters.minPrice).toHaveLength(200);
+  });
+
   it("knows when there is something to search for", () => {
     expect(canSearch(EMPTY_FILTERS, false)).toBe(false);
     expect(canSearch({ ...EMPTY_FILTERS, size: "M" }, false)).toBe(false);
@@ -62,6 +72,20 @@ describe("price filters", () => {
   it("says when a price is not a number", () => {
     expect(checkPrices("cheap", "").minPrice).toMatch(/number/);
     expect(checkPrices("", "-5").maxPrice).toMatch(/number/);
+  });
+
+  it("needs a digit, so a currency alone is not a price of 0", () => {
+    expect(checkPrices("kr", "").minPrice).toMatch(/number/);
+    expect(cleanPrice("kr")).toBe("");
+    expect(cleanPrice("cheap")).toBe("");
+  });
+
+  it("names both prices when neither is a number", () => {
+    const errors = checkPrices("cheap", "lots");
+    expect(errors.minPrice).toMatch(/number/);
+    expect(errors.maxPrice).toMatch(/number/);
+    expect(priceErrorsFound(errors)).toBe(true);
+    expect(priceErrorsFound(checkPrices("100", ""))).toBe(false);
   });
 
   it("says when the lowest price is above the highest", () => {
@@ -110,5 +134,23 @@ describe("photo", () => {
     );
     expect(candidateName({ name: "Court", brand: "Otherbrand", confidence: 0.1 })).toBe("Otherbrand Court");
     expect(candidateName({ name: "Runner", brand: null, confidence: 0.1 })).toBe("Runner");
+  });
+});
+
+describe("photo sent with a search", () => {
+  const photo = { name: "jacket.jpg" };
+  const jacket = writeParams({ ...EMPTY_FILTERS, query: "jacket" });
+  const sent = { key: jacket, photo };
+
+  it("goes only with the words it was sent with", () => {
+    expect(photoFor(sent, jacket)).toBe(photo);
+    expect(photoFor(sent, writeParams({ ...EMPTY_FILTERS, query: "jacket", brand: "Acne" }))).toBeNull();
+    expect(photoFor(sent, "")).toBeNull();
+    expect(photoFor(null, jacket)).toBeNull();
+  });
+
+  it("stays when only the sort changes, because the sort is not part of the search", () => {
+    const sorted = readParams(new URLSearchParams(writeParams({ ...EMPTY_FILTERS, query: "jacket" }, "price-asc")));
+    expect(photoFor(sent, writeParams(sorted.filters))).toBe(photo);
   });
 });

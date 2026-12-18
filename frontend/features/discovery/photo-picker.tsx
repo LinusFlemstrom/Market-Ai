@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageUp, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SearchPhoto } from "@/components/ui/item-photo";
 import { cn } from "@/lib/cn";
@@ -13,26 +13,46 @@ interface PhotoPickerProps {
 }
 
 export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
+  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"choose" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+
+  // Choosing or removing a photo replaces the button that was pressed, so focus moves to the new one.
+  // It stays put when it is somewhere else, such as in the search field during a drop.
+  useEffect(() => {
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (!target) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !box.current?.contains(active)) return;
+    (target === "remove" ? removeButton : chooseButton).current?.focus();
+  }, [photo]);
 
   function choose(file: File | undefined) {
     if (!file) return;
     const problem = checkPhoto(file);
     setError(problem);
-    if (!problem) onChange(file);
+    if (problem) return;
+    focusNext.current = "remove";
+    onChange(file);
   }
 
   return (
     <div>
       <p className="mb-1 text-sm font-medium">Photo (optional)</p>
       <div
+        ref={box}
         onDragOver={(event) => {
           event.preventDefault();
           setDragging(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+        }}
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
@@ -49,11 +69,12 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
             <SearchPhoto file={photo} className="size-16" />
             <span className="min-w-0 flex-1 truncate text-sm">{photo.name}</span>
             <Button
+              ref={removeButton}
               variant="secondary"
               onClick={() => {
-                onChange(null);
+                focusNext.current = "choose";
                 setError(null);
-                if (input.current) input.current.value = "";
+                onChange(null);
               }}
             >
               <X size={18} aria-hidden />
@@ -62,7 +83,7 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
           </>
         ) : (
           <>
-            <Button variant="secondary" onClick={() => input.current?.click()}>
+            <Button ref={chooseButton} variant="secondary" onClick={() => input.current?.click()}>
               <ImageUp size={18} aria-hidden />
               Choose a photo
             </Button>
@@ -78,7 +99,11 @@ export function PhotoPicker({ photo, onChange }: PhotoPickerProps) {
           className="hidden"
           tabIndex={-1}
           aria-hidden
-          onChange={(event) => choose(event.target.files?.[0])}
+          onChange={(event) => {
+            choose(event.target.files?.[0]);
+            // Otherwise picking the same file again, after another one, does nothing.
+            event.target.value = "";
+          }}
         />
       </div>
       {error && (
